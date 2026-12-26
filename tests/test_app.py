@@ -235,6 +235,11 @@ class Importing(LiveCase):
         self.assertEqual((titles["Der Papierhafen"]["runtime"], titles["Der Papierhafen"]["original_title"]), (112, ""))
         self.assertEqual(self.match_and_save(text)["unchanged"], 2)
 
+    def test_a_film_under_its_letterboxd_name(self):
+        self.assertEqual(self.match_and_save("Title,Year\nGlacier: Beneath the Ice,2020\n")["added"], 1)
+        self.app.worker.step()
+        self.assertEqual(self.everything()["Glacier: Beneath the Ice"]["ids"]["wikidata"], "Q111")
+
     def test_a_series_under_its_other_name(self):
         text = "Title,Year,Type\nDas lange Feld,2020,series\n"
         self.assertEqual(self.match_and_save(text)["added"], 1)

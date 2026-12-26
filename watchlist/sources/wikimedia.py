@@ -94,7 +94,7 @@ _POSTER_WIDTH = 500
 _BATCH = 25
 _MAX_NAMES = 80
 # Cached items start with this. Change the number whenever Entity changes.
-_ITEM = "item1:"
+_ITEM = "item2:"
 
 
 class Entity(NamedTuple):
@@ -240,6 +240,10 @@ def boil_down(entity: Dict[str, Any]) -> Optional[Entity]:
         if values:
             ids[scheme] = values[0]
             codes += ["{}={}".format(scheme, value) for value in values]
+    if "letterboxd" in ids:
+        # The address holds the name used on Letterboxd, which Wikidata itself does not always know.
+        name, _, end = ids["letterboxd"].rpartition("-")
+        names.append((name if name and end in map(str, years) else ids["letterboxd"]).replace("-", " "))
     articles = {}
     for language in LANGUAGES:
         article = (entity.get("sitelinks") or {}).get(language + "wiki", {}).get("title")
@@ -501,8 +505,8 @@ class Wikimedia:
                 query = "haswbstatement:" + "|".join("{}={}".format(prop, r.value) for r in chunk)
                 rows = self._search(query, 50, patient)
                 entities = self.entities((row["title"] for row in rows), patient)
-                # Some films have a second, almost empty entry. The best known one comes last and stays.
-                ordered = sorted(entities.values(), key=lambda e: (len(e.articles), len(e.names), -int(e.id[1:])))
+                # Some films have a second, almost empty entry. The one with the most names comes last and stays.
+                ordered = sorted(entities.values(), key=lambda e: (len(e.names), -int(e.id[1:])))
                 by_code = {code: entity for entity in ordered for code in entity.codes}
                 for reference in chunk:
                     entity = by_code.get("{}={}".format(scheme, reference.value))

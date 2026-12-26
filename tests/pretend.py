@@ -101,6 +101,7 @@ FILMS = {
         _film("Q109", "Hardly Known", [], [], None, "tt9000109"),
         # A second, almost empty entry for the first film. Wikidata has some of those.
         _film("Q110", "Papierhafen, Der", [2004], ["Q901"], None, "tt9000101"),
+        _film("Q111", "Beneath the Ice", [2020], ["Q902"], 80, "tt9000111", "glacier-beneath-the-ice-2020"),
     )
 }  # fmt: skip
 SERIES = _film(
