@@ -1,0 +1,9 @@
+# Watchlist needs no installation. This file only holds the settings of the code formatter.
+
+[tool.ruff]
+line-length = 120
+target-version = "py39"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B"]
+ignore = ["E501"]

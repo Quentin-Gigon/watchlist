@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.DS_Store
+.venv/
+.env
+
+# Your own list belongs in the data folder, never in here.
+*.db
+*.db-*
+config.json
