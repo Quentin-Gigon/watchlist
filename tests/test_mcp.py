@@ -306,6 +306,13 @@ class Tools(ToolCase):
         film = self.rows("SELECT title FROM titles WHERE kind = 'film' LIMIT 1")[0][0]
         self.assertTrue(self.bad("mark_episodes", title=film, season=1))
 
+    def test_episodes_of_a_series_without_a_list(self):
+        self.good("add_title", title="A series that is not there", type="series", by_hand=True)
+        text = self.good("mark_episodes", title="A series that is not there", season=1, episodes=[1, 2])
+        self.assertIn("2 episodes seen", text)
+        self.assertIn("not known", text)
+        self.assertNotIn("Every episode", text)
+
     def test_removing_and_bringing_back(self):
         number = self.number("Twin Peaks")
         before = self.good("get_title", id=number)

@@ -25,6 +25,19 @@ class Catalogue(unittest.TestCase):
         self.assertEqual([len(group) > 0 for group in groups], [True, False])
 
 
+class LookingUp(AppCase):
+    settings = {"demo": True}
+
+    def test_the_example_says_that_it_knows_little(self):
+        for text in ("nothing at all", "https://www.imdb.com/title/tt9999999/"):
+            with self.subTest(text):
+                found = self.app.search(text)
+                self.assertEqual(found["results"], [])
+                self.assertIn("Without --demo", found["problems"][0])
+        self.assertEqual(self.app.search("seven samurai")["problems"], [])
+        self.assertIn("not a link", self.app.search("https://example.org/x")["problems"][0])
+
+
 class Filled(AppCase):
     def test_the_list(self):
         fill(self.app)

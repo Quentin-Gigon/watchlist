@@ -19,7 +19,12 @@ export default async function settings({ go }) {
       "div",
       { class: "settings" },
       h("h1", {}, "Settings"),
-      state.demo && h("p", { class: "note" }, "This is the example list. Nothing you change is kept."),
+      state.demo &&
+        h(
+          "p",
+          { class: "note" },
+          "This is the example list. It knows only a few titles, and nothing you change is kept.",
+        ),
       h(
         "section",
         {},

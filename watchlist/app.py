@@ -38,6 +38,7 @@ HIGH_RATING = 8
 MAX_SEEDS = 6
 DETAILS_BATCH = 10
 REFRESH_PER_DAY = 60
+DEMO_LIMITS = "The example knows only a few titles. Without --demo, Watchlist searches Wikidata and TVmaze."
 
 
 def check_ids(ids: Any) -> Dict[str, str]:
@@ -95,6 +96,8 @@ class App:
         else:
             answer = self.source.search(text[:200], kind or None, limit)
             candidates, problems = answer.candidates, answer.problems
+        if self.config.demo and not candidates and (reference or not problems):
+            problems = [DEMO_LIMITS]
         with self.db.read() as con:
             results = [self._as_result(con, candidate) for candidate in candidates]
         return {"results": results, "problems": problems, "is_link": bool(reference)}

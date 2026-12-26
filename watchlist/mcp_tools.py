@@ -421,7 +421,10 @@ def _episodes(app: App, arguments: Dict[str, Any]) -> str:
     progress = _progress(entry)
     lines = ["{}: {}.".format(name_of(entry), ", ".join(notes))]
     lines.append("Now {}{}.".format(STATUS_NAMES[entry["status"]].lower(), ", " + progress if progress else ""))
-    if entry["progress"] and not entry["progress"]["next"] and entry["status"] != "watched":
+    track = entry["progress"]
+    if track and track["aired"] is None:
+        lines.append("Its episode list is not known, so there is no telling how many are left.")
+    elif track and not track["next"] and entry["status"] != "watched":
         lines.append("Every episode that is out has been seen.")
     return "\n".join(lines)
 

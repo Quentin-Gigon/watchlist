@@ -133,7 +133,7 @@ Everything is in one folder outside the code. `--data` or `WATCHLIST_DATA` moves
 
 Your list stays on your computer. Nobody counts visits or collects anything.
 
-To find titles and their details, Watchlist asks Wikidata, Wikipedia, Wikimedia Commons and TVmaze. They see your internet address, what you look up, and the name and version of this program. Something new looks up the directors you rate highly. Your ratings, dates and notes themselves are never sent.
+To find titles and their details, Watchlist asks Wikidata, Wikipedia, Wikimedia Commons and TVmaze. They see your internet address, what you look up, and the name, version and GitHub address of this program. Something new looks up the directors you rate highly. Your ratings, dates and notes themselves are never sent.
 
 If you connect Claude, whatever Claude reads from your list becomes part of your conversation with it.
 
