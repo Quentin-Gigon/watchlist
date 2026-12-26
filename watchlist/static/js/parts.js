@@ -98,7 +98,7 @@ export function today() {
 
 /** When something that starts now is over, in the way this device writes the time. */
 export function endsAt(length) {
-  return new Date(Date.now() + length * 60000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  return new Date(Date.now() + length * 60000).toLocaleTimeString([], { timeStyle: "short" });
 }
 
 /** A card on the wall, with the year and the one fact that matters in this part of the list. */
