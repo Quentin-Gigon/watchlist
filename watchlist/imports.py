@@ -234,10 +234,23 @@ def _already_there(con: sqlite3.Connection, data: Dict[str, Any]) -> Optional[in
             entry = get_title(con, title_id)
             if any(entry["ids"].get(scheme) == value for scheme, value in data["ids"].items()):
                 return title_id
-            same_year = data["year"] and entry["year"] == data["year"]
-            if same_year and matching.same_people(data["directors"], entry["directors"]) is not False:
+            same = matching.same_people(data["directors"], entry["directors"])
+            if data["year"]:
+                certain = entry["year"] == data["year"] and same is not False
+            else:
+                # Without a year the director decides, or both sides know nothing but the name.
+                name_only = not (data["directors"] or entry["directors"] or entry["year"])
+                certain = (same or name_only) and _only_one_named(con, title_id)
+            if certain:
                 return title_id
     return None
+
+
+def _only_one_named(con: sqlite3.Connection, title_id: int) -> bool:
+    count = con.execute(
+        "SELECT count(*) FROM titles AS t JOIN titles AS other USING (match_key, kind) WHERE t.id = ?", (title_id,)
+    ).fetchone()[0]
+    return bool(count == 1)
 
 
 def _save(

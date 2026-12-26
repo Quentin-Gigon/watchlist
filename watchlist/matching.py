@@ -107,7 +107,8 @@ def by_name(want: Wanted, candidates: Sequence[Candidate]) -> Verdict:
         if len(winners) == 1:
             others = [c for c in ordered if c is not winners[0]]
             return Verdict(MATCHED, winners + others, _reason(want, winners[0]))
-        return Verdict(UNSURE, ordered, "More than one title has this name and year.")
+        told_by = "name and year" if want.year else "name, and the file has no year"
+        return Verdict(UNSURE, ordered, "More than one title has this {}.".format(told_by))
     if not ordered:
         return Verdict(MISSING, [], "No title with this name was found.")
     if any(_same_name(want, c) for c in ordered):

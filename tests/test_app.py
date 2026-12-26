@@ -255,6 +255,27 @@ class Importing(LiveCase):
             (entry["year"], entry["directors"], entry["ids"]["wikidata"]), (1980, ["Bruno Keller"], "Q109")
         )
 
+    def test_titles_without_a_year_are_known_the_next_time(self):
+        text = "Title,Directors,Type\nHome Movie,,film\nCorner Shop,Ana Lindt,film\n"
+        number = self.start(text)
+        self.match()
+        with self.app.db.write() as con:
+            for position in (0, 1):
+                imports.choose(con, number, position, "manual")
+        self.assertEqual(self.save(number)["by_hand"], 2)
+        self.assertEqual(self.match_and_save(text)["unchanged"], 2)
+        # The owner adds the year. The director still says which film it is.
+        with self.app.db.write() as con:
+            library.update_title(con, self.everything()["Corner Shop"]["id"], {"year": 1998})
+        self.assertEqual(self.match_and_save(text)["unchanged"], 2)
+
+    def test_two_films_with_one_name_by_one_director(self):
+        for year in (1997, 2007):
+            self.add(title="Corner Shop", type="film", year=year, directors=["Ana Lindt"])
+        result = self.match_and_save("Title,Directors,Rating\nCorner Shop,Ana Lindt,8\n")
+        self.assertEqual((result["updated"], result["unchanged"], len(result["left_out"])), (0, 0, 1))
+        self.assertEqual(self.rows("SELECT rating FROM titles"), [(None,), (None,)])
+
     def test_another_film_with_the_same_name_and_year(self):
         self.match_and_save("Title,Year,Directors,Rating\nTwins,2008,Chiara Moss,9\n")
         result = self.match_and_save("Title,Year,Directors,Rating\nTwins,2008,Bruno Keller,3\n")
