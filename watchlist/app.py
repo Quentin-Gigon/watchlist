@@ -232,8 +232,9 @@ class App:
             )
             return {"suggestions": [], "notes": [note]}
         suggestions = []
+        found = self.source.by_directors(seeds, 48)
         with self.db.read() as con:
-            for suggestion in self.source.by_directors(seeds, 48):
+            for suggestion in found:
                 candidate, seed = suggestion.candidate, suggestion.seed
                 if candidate.ids.get("wikidata") in exclude or (candidate.year or 0) > dt.date.today().year:
                     continue

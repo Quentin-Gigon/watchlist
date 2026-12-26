@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import json
 import re
-from typing import Any, Callable, Dict, List, NamedTuple, Optional, Tuple
+import sqlite3
+import zlib
+from typing import Any, Callable, Dict, List, NamedTuple, Optional, Sequence, Tuple
 from urllib.parse import unquote
 
 from . import REPOSITORY, __version__, backup, importers, imports, library, posters, taste
@@ -15,6 +17,8 @@ from .sources import ORIGINS
 
 MAX_JSON = 1024 * 1024
 YEAR = 365 * 24 * 3600
+# How many colours there are for title cards. The colours themselves are in static/style.css.
+TINTS = 12
 
 
 class Request(NamedTuple):
@@ -72,18 +76,33 @@ def _title_id(request: Request) -> int:
     return number
 
 
-def _shown(entry: Dict[str, Any]) -> Dict[str, Any]:
-    """An entry as the pages get it: the poster has an address inside the app."""
-    entry = dict(entry)
-    address = entry.pop("poster", "")
-    entry["poster"] = "/posters/{}?v={}".format(entry["id"], posters.tag(address)) if address else ""
-    return entry
+def _shown(con: sqlite3.Connection, entries: Sequence[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Entries as the pages get them: the poster has an address inside the app, and the title card a colour."""
+    first_titles = library.first_titles(con)
+    result = []
+    for entry in entries:
+        entry = dict(entry, tint=_tint(entry, first_titles))
+        if "id" in entry:
+            address = entry.pop("poster", "")
+            entry["poster"] = "/posters/{}?v={}".format(entry["id"], posters.tag(address)) if address else ""
+        result.append(entry)
+    return result
 
 
-def _with_details(app: App, entry: Dict[str, Any]) -> Dict[str, Any]:
-    entry = _shown(entry)
+def _tint(entry: Dict[str, Any], first_titles: Dict[str, int]) -> int:
+    """One colour per director. It follows the number of their first title, so neighbours in the list differ."""
+    people = entry["directors"] or entry.get("creators") or []
+    if people and people[0] in first_titles:
+        return first_titles[people[0]] % TINTS
+    if "id" in entry:
+        return int(entry["id"]) % TINTS
+    return zlib.crc32((people[0] if people else entry["title"]).encode("utf-8")) % TINTS
+
+
+def _with_details(con: sqlite3.Connection, entry: Dict[str, Any]) -> Dict[str, Any]:
+    entry = _shown(con, [entry])[0]
     entry["elsewhere"] = references_of(entry)
-    for source in entry.get("sources", []):
+    for source in entry["sources"]:
         origin = ORIGINS.get(source["source"])
         source["label"] = origin.label if origin else source["source"]
         source["licence"] = origin.licence if origin else ""
@@ -127,31 +146,31 @@ def titles(request: Request) -> Dict[str, Any]:
     )
     with request.app.db.read() as con:
         found = library.find_titles(con, filters)
-    found["titles"] = [_shown(entry) for entry in found["titles"]]
+        found["titles"] = _shown(con, found["titles"])
     return found
 
 
 def add(request: Request) -> Response:
     entry, notes = request.app.add(request.json())
-    return as_json({"title": _shown(entry), "notes": notes}, 201)
+    with request.app.db.read() as con:
+        return as_json({"title": _shown(con, [entry])[0], "notes": notes}, 201)
 
 
 def title(request: Request) -> Dict[str, Any]:
     with request.app.db.read() as con:
-        return _with_details(request.app, library.get_details(con, _title_id(request)))
+        return _with_details(con, library.get_details(con, _title_id(request)))
 
 
 def change(request: Request) -> Dict[str, Any]:
     with request.app.db.write() as con:
         library.update_title(con, _title_id(request), request.json())
-        entry = library.get_details(con, _title_id(request))
-    return _with_details(request.app, entry)
+        return _with_details(con, library.get_details(con, _title_id(request)))
 
 
 def remove(request: Request) -> Dict[str, Any]:
     with request.app.db.write() as con:
         entry = library.remove_title(con, _title_id(request))
-    return {"removed": _shown(entry)}
+    return {"removed": {"id": entry["id"], "title": entry["title"]}}
 
 
 def removed(request: Request) -> Dict[str, Any]:
@@ -161,7 +180,7 @@ def removed(request: Request) -> Dict[str, Any]:
 
 def bring_back(request: Request) -> Dict[str, Any]:
     with request.app.db.write() as con:
-        return _shown(library.bring_back(con, _title_id(request)))
+        return _shown(con, [library.bring_back(con, _title_id(request))])[0]
 
 
 def episodes(request: Request) -> Dict[str, Any]:
@@ -178,8 +197,7 @@ def episodes(request: Request) -> Dict[str, Any]:
             data.get("seen", True) is not False,
             data.get("through") is True,
         )
-        entry = library.get_details(con, _title_id(request))
-    return _with_details(request.app, entry)
+        return _with_details(con, library.get_details(con, _title_id(request)))
 
 
 def seasons(request: Request) -> Dict[str, Any]:
@@ -187,25 +205,30 @@ def seasons(request: Request) -> Dict[str, Any]:
     if not isinstance(sizes, list):
         raise Invalid("Give the number of episodes in each season, for example 8, 10, 10.")
     with request.app.db.write() as con:
-        entry = library.set_seasons(con, _title_id(request), sizes)
-    return _with_details(request.app, entry)
+        return _with_details(con, library.set_seasons(con, _title_id(request), sizes))
 
 
 def refresh(request: Request) -> Dict[str, Any]:
-    return _with_details(request.app, request.app.refresh(_title_id(request)))
+    entry = request.app.refresh(_title_id(request))
+    with request.app.db.read() as con:
+        return _with_details(con, entry)
 
 
 def identify(request: Request) -> Dict[str, Any]:
     data = request.json()
     entry = request.app.identify(_title_id(request), data.get("ids"), data.get("link"), data.get("type"))
-    return _with_details(request.app, entry)
+    with request.app.db.read() as con:
+        return _with_details(con, entry)
 
 
 # Choosing
 
 
 def search(request: Request) -> Dict[str, Any]:
-    return request.app.search(request.query.get("q"), request.query.get("type"))
+    found = request.app.search(request.query.get("q"), request.query.get("type"))
+    with request.app.db.read() as con:
+        found["results"] = _shown(con, found["results"])
+    return found
 
 
 def tonight_picks(request: Request) -> Dict[str, Any]:
@@ -219,20 +242,23 @@ def tonight_picks(request: Request) -> Dict[str, Any]:
         documentary=_yes_no(query.get("documentary")),
         exclude=exclude,
     )
-    result["picks"] = [_shown(entry) for entry in result["picks"]]
     with request.app.db.read() as con:
-        result["continuing"] = [_shown(entry) for entry in taste.continuing(con)]
+        result["picks"] = _shown(con, result["picks"])
+        result["continuing"] = _shown(con, taste.continuing(con))
     return result
 
 
 def something_new(request: Request) -> Dict[str, Any]:
     exclude = [part for part in request.query.get("exclude", "").split(",") if part][:500]
-    return request.app.discover(4, exclude)
+    found = request.app.discover(4, exclude)
+    with request.app.db.read() as con:
+        found["suggestions"] = _shown(con, found["suggestions"])
+    return found
 
 
 def queue(request: Request) -> Dict[str, Any]:
     with request.app.db.read() as con:
-        return {"titles": [_shown(entry) for entry in library.rating_queue(con)]}
+        return {"titles": _shown(con, library.rating_queue(con))}
 
 
 def skip(request: Request) -> Dict[str, Any]:

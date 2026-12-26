@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Watchlist</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="description" content="Films, series and documentaries to watch, and what you thought of them.">
+    <meta name="color-scheme" content="light dark">
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+    <meta name="apple-mobile-web-app-title" content="Watchlist">
+    <link rel="manifest" href="/manifest.webmanifest">
+    <link rel="icon" href="/icon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+    <link rel="preload" href="/static/{version}/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="/static/{version}/style.css">
+    <link rel="modulepreload" href="/static/{version}/js/dom.js">
+    <link rel="modulepreload" href="/static/{version}/js/api.js">
+    <link rel="modulepreload" href="/static/{version}/js/tile.js">
+    <link rel="modulepreload" href="/static/{version}/js/parts.js">
+    <link rel="modulepreload" href="/static/{version}/js/tonight.js">
+    <link rel="modulepreload" href="/static/{version}/js/list.js">
+    <link rel="modulepreload" href="/static/{version}/js/title.js">
+    <link rel="modulepreload" href="/static/{version}/js/rate.js">
+    <link rel="modulepreload" href="/static/{version}/js/add.js">
+    <link rel="modulepreload" href="/static/{version}/js/settings.js">
+    <link rel="modulepreload" href="/static/{version}/js/import.js">
+    <script type="module" src="/static/{version}/js/app.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#page">Skip to content</a>
+    <nav aria-label="Main">
+      <span class="wordmark" aria-hidden="true">Watchlist</span>
+      <a href="/">Tonight</a>
+      <a href="/list">List</a>
+      <a href="/rate">Rate</a>
+      <a href="/add">Add</a>
+      <a href="/settings">Settings</a>
+    </nav>
+    <main id="page" tabindex="-1">
+      <noscript><p>Watchlist needs JavaScript.</p></noscript>
+    </main>
+    <div id="toast" role="status"></div>
+    <div id="spoken" class="unseen" aria-live="polite"></div>
+  </body>
+</html>

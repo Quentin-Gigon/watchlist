@@ -9,6 +9,7 @@ import zipfile
 from unittest import mock
 
 from watchlist import auth, library, posters
+from watchlist.api import TINTS
 from watchlist.config import Config, ConfigError
 from watchlist.demo import fill
 from watchlist.server import host_name
@@ -307,9 +308,22 @@ class Api(ServerCase):
         self.good("POST", "/api/restore", backup.body, headers={"Content-Type": "application/json"})
         self.assertEqual(self.good("GET", "/api/titles")["total"], 28)
 
+    def test_one_colour_per_director(self):
+        fill(self.app)
+        shown = {entry["title"]: entry["tint"] for entry in self.good("GET", "/api/titles")["titles"]}
+        self.assertEqual(len({shown[title] for title in ("Rear Window", "Vertigo", "North by Northwest")}), 1)
+        self.assertTrue(set(shown.values()) <= set(range(TINTS)))
+        self.assertGreater(len(set(shown.values())), 8)
+        [found] = [entry for entry in self.good("GET", "/api/search?q=psycho")["results"] if entry["title"] == "Psycho"]
+        self.assertEqual(found["tint"], shown["Vertigo"], "also before it is on the list")
+
     def test_no_connection(self):
-        with mock.patch.object(self.app.source, "search", side_effect=SourceError("Wikidata cannot be reached.")):
+        with (
+            mock.patch.object(self.app.source, "search", side_effect=SourceError("Wikidata cannot be reached.")),
+            mock.patch("sys.stderr", io.StringIO()) as log,
+        ):
             answer = self.ask("GET", "/api/search?q=heat")
+        self.assertEqual(log.getvalue(), "GET /api/search 502\n", "the log does not say what was searched for")
         self.assertEqual((answer.status, answer.json()["error"]), (502, "Wikidata cannot be reached."))
 
     def test_posters(self):

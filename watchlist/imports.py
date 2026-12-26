@@ -369,7 +369,7 @@ def describe_result(result: Dict[str, Any]) -> str:
     """One plain sentence about a finished import."""
     parts = [plural(result["added"], "title") + " added"]
     if result["by_hand"]:
-        parts.append("{} added by hand".format(result["by_hand"]))
+        parts.append("{} added without details".format(result["by_hand"]))
     if result["updated"]:
         parts.append("{} updated".format(result["updated"]))
     if result["unchanged"]:

@@ -1,4 +1,5 @@
 import base64
+import io
 import json
 import re
 from unittest import mock
@@ -163,10 +164,11 @@ class Transport(Client):
     def test_a_crash_is_an_answer_too(self):
         with (
             mock.patch("watchlist.mcp.call_tool", side_effect=RuntimeError("secret")),
-            mock.patch("traceback.print_exc"),
+            mock.patch("sys.stderr", io.StringIO()) as log,
         ):
             body = self.assertFails(self.legacy("tools/call", {"name": "get_taste"}), 500, -32603)
         self.assertNotIn("secret", json.dumps(body))
+        self.assertIn("RuntimeError: secret", log.getvalue())
 
     def test_a_client_in_a_loop(self):
         limiter = Limiter(burst=3, per_second=0)

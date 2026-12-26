@@ -41,9 +41,11 @@ TYPES = {
     ".png": "image/png",
     ".ico": "image/x-icon",
     ".webmanifest": "application/manifest+json",
+    ".woff2": "font/woff2",
 }
 # Addresses inside the app. They all load the same page, which shows the right screen.
 PAGES = re.compile(r"/(?:list|rate|add|settings|import|title/\d{1,12})?")
+VERSIONED = re.compile(r"/static/([0-9a-f]{12})(/.+)")
 COOKIE = "watchlist_session"
 MAX_CONNECTIONS = 64
 IDLE_SECONDS = 30
@@ -55,8 +57,8 @@ PACKABLE = ("text/", "application/json", "application/manifest+json", "image/svg
 SECURITY_HEADERS = (
     (
         "Content-Security-Policy",
-        "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; "
-        "manifest-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+        "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; "
+        "connect-src 'self'; manifest-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
     ),
     ("X-Content-Type-Options", "nosniff"),
     ("X-Frame-Options", "DENY"),
@@ -168,6 +170,15 @@ def _static_files() -> Dict[str, Path]:
             files["/" + path.relative_to(STATIC).as_posix()] = path
     files.pop("/index.html", None)
     return files
+
+
+def _version_of(files: Dict[str, Path]) -> str:
+    """Changes with every edit of a page, script or style."""
+    marks = []
+    for name, path in sorted(files.items()):
+        about = path.stat()
+        marks.append("{} {} {}".format(name, about.st_mtime_ns, about.st_size))
+    return hashlib.sha256("\n".join(marks).encode("utf-8")).hexdigest()[:12]
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -342,14 +353,22 @@ class Handler(BaseHTTPRequestHandler):
     def _page(self, path: str) -> Response:
         if self.command not in ("GET", "HEAD"):
             raise Refused(405, "That is not possible here.", (("Allow", "GET"),))
-        file = self.server.files.get(path)
-        status = 200
-        if not file:
+        files = self.server.files
+        # The page asks for /static/<version>/style.css and so on. With the version in the address
+        # browsers can keep those files for good, and an update still arrives at once.
+        versioned = VERSIONED.fullmatch(path)
+        file = files.get(versioned.group(2) if versioned else path)
+        status, caching = 200, "no-cache"
+        if file:
+            data = file.read_bytes()
+            if versioned and versioned.group(1) == _version_of(files):
+                caching = "public, max-age={}, immutable".format(api.YEAR)
+        else:
             file = STATIC / "index.html"
             status = 200 if PAGES.fullmatch(path) else 404
-        data = file.read_bytes()
+            data = file.read_bytes().replace(b"{version}", _version_of(files).encode("ascii"))
         tag = 'W/"{}"'.format(hashlib.sha256(data).hexdigest()[:24])
-        headers = (("Cache-Control", "no-cache"), ("ETag", tag))
+        headers = (("Cache-Control", caching), ("ETag", tag))
         if status == 200 and tag in self.headers.get("If-None-Match", ""):
             return Response(304, b"", TYPES[file.suffix], headers)
         return Response(status, data, TYPES[file.suffix], headers)

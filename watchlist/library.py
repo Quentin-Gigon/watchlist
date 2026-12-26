@@ -290,6 +290,14 @@ def get_title(con: sqlite3.Connection, title_id: int) -> Dict[str, Any]:
     return describe(con, [row])[0]
 
 
+def first_titles(con: sqlite3.Connection) -> Dict[str, int]:
+    """The number of the first title by each director or creator."""
+    rows = con.execute(
+        "SELECT name, min(title_id) AS first FROM labels WHERE type IN ('director', 'creator') GROUP BY name"
+    )
+    return {row["name"]: row["first"] for row in rows}
+
+
 def get_details(con: sqlite3.Connection, title_id: int) -> Dict[str, Any]:
     """One title with its seasons and the source of each detail."""
     entry = get_title(con, title_id)
