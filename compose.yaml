@@ -1,0 +1,27 @@
+# Choose a password first: write WATCHLIST_PASSWORD=... in a file named .env next to this one.
+# Then: docker compose up -d
+
+services:
+  watchlist:
+    build: .
+    container_name: watchlist
+    restart: unless-stopped
+    ports:
+      # Only this computer. Write "8420:8420" to open it to your home network.
+      - "127.0.0.1:8420:8420"
+    environment:
+      WATCHLIST_PASSWORD: ${WATCHLIST_PASSWORD:?Write WATCHLIST_PASSWORD=... in a file named .env}
+      WATCHLIST_ALLOWED_HOSTS: ${WATCHLIST_ALLOWED_HOSTS:-}
+      TZ: ${TZ:-UTC}
+    volumes:
+      - data:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  data:
