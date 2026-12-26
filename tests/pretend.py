@@ -160,6 +160,7 @@ SHOWS = {
     301: _show(301, "Station Road", 2015, "tt9000201"),
     302: _show(302, "The Long Field", 2020, "tt9000302", "Documentary", (4,)),
 }
+OTHER_NAMES = {302: ["Das lange Feld"]}
 
 
 class Pretend:
@@ -234,9 +235,15 @@ class Pretend:
             }
         if path == "/tvmaze/search/shows":
             words = query["q"].casefold()
-            return [{"score": 0.9, "show": show} for show in SHOWS.values() if words in show["name"].casefold()]
+            return [
+                {"score": 0.9, "show": show}
+                for number, show in SHOWS.items()
+                if any(words in name.casefold() for name in [show["name"]] + OTHER_NAMES.get(number, []))
+            ]
         if path == "/tvmaze/lookup/shows":
             return next((show for show in SHOWS.values() if show["externals"]["imdb"] == query["imdb"]), None)
+        if path.endswith("/akas"):
+            return [{"name": name, "country": None} for name in OTHER_NAMES.get(int(path.split("/")[-2]), [])]
         if path.startswith("/tvmaze/shows/"):
             return SHOWS.get(int(path.rsplit("/", 1)[-1]))
         return None

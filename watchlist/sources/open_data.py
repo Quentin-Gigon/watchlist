@@ -134,10 +134,17 @@ class OpenData(Source):
             candidates = dict(zip(flat, self.films.candidates(list(flat.values()), patient)))
             for i, group in zip(films, groups):
                 result[i] = [candidates[e.id] for e in group]
+
+        def named(want: Wanted, candidates: Sequence[Candidate]) -> bool:
+            return any(match_key(want.title) in map(match_key, [c.title] + c.names) for c in candidates)
+
         for i, want in enumerate(wanted):
-            named = any(match_key(want.title) in map(match_key, [c.title] + c.names) for c in result[i])
-            if want.kind == "series" or (want.kind is None and not named):
-                result[i] = result[i] + self.shows.search(want.title, 8, patient)[0]
+            if want.kind == "series" or (want.kind is None and not named(want, result[i])):
+                shows = self.shows.search(want.title, 8, patient)[0]
+                if not named(want, shows):
+                    for show in shows[:3]:
+                        show.names = self.shows.names(show.ids["tvmaze"], patient)
+                result[i] = result[i] + shows
         return result
 
     # Details

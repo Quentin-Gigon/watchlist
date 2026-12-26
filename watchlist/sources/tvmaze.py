@@ -90,6 +90,16 @@ class TVmaze:
             self.cache.put(key, shows)
         return list(shows)
 
+    def names(self, number: str, patient: bool = False) -> List[str]:
+        """What a show is called elsewhere. TVmaze files most series under their original name."""
+        key = "tvnames:" + number
+        names = self.cache.get(key, 30 * DAY)
+        if names is None:
+            answer = self.client.get_json("{}/shows/{}/akas".format(self.base, int(number)), None, patient) or []
+            names = [clean_line(entry["name"]) for entry in answer if entry.get("name")]
+            self.cache.put(key, names)
+        return list(names)
+
     def by_imdb(self, imdb: str, patient: bool = False) -> Optional[Candidate]:
         key = "tvimdb:" + imdb
         show = self.cache.get(key, DAY)

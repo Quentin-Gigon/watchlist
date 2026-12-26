@@ -235,6 +235,13 @@ class Importing(LiveCase):
         self.assertEqual((titles["Der Papierhafen"]["runtime"], titles["Der Papierhafen"]["original_title"]), (112, ""))
         self.assertEqual(self.match_and_save(text)["unchanged"], 2)
 
+    def test_a_series_under_its_other_name(self):
+        text = "Title,Year,Type\nDas lange Feld,2020,series\n"
+        self.assertEqual(self.match_and_save(text)["added"], 1)
+        self.app.worker.step()
+        self.assertEqual(self.everything()["Das lange Feld"]["ids"]["tvmaze"], "302")
+        self.assertEqual(self.match_and_save(text)["unchanged"], 1)
+
     def test_the_file_fills_what_the_film_database_lacks(self):
         self.match_and_save("imdbID,Title,Year,Directors\ntt9000109,Hardly Known,1980,Bruno Keller\n")
         self.app.worker.step()
