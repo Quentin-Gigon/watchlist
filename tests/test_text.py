@@ -11,6 +11,7 @@ from watchlist.text import (
     parse_reference,
     parse_year,
     plural,
+    split_year,
 )
 
 
@@ -76,6 +77,20 @@ class Cleaning(unittest.TestCase):
         self.assertEqual(parse_year("1994-05-12"), 1994)
         self.assertIsNone(parse_year("19945"))
         self.assertIsNone(parse_year("1066"))
+
+    def test_a_year_at_the_end(self):
+        for text, expected in (
+            ("Heat 1995", ("Heat", 1995)),
+            ("Heat (1995)", ("Heat", 1995)),
+            ("Blade Runner 2049", ("Blade Runner", 2049)),
+            ("1917", ("1917", None)),
+            ("(2012)", ("(2012)", None)),
+            ("Apollo 13", ("Apollo 13", None)),
+            ("Zone12000", ("Zone12000", None)),
+            ("", ("", None)),
+        ):
+            with self.subTest(text):
+                self.assertEqual(split_year(text), expected)
 
     def test_numbers(self):
         self.assertEqual([number(8.0), number(7.25), number(7.24)], ["8", "7.3", "7.2"])

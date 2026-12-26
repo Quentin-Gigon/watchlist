@@ -6,7 +6,7 @@ import html
 import re
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
-from ..text import clean_line, clean_text, parse_date, parse_year
+from ..text import clean_line, clean_text, parse_date, parse_year, split_year
 from . import Candidate, Details, Episode, Fact, Named
 from .cache import DAY, Cache
 from .client import Client, Service
@@ -71,14 +71,24 @@ class TVmaze:
         text = clean_line(text, 200)
         if not text:
             return [], False
+        shows = self._search(text, patient)
+        good = [candidate(show) for score, show in shows if score >= GOOD_SCORE]
+        name, year = split_year(text)
+        if not good and year:
+            # TVmaze takes the year for a part of the name. Some names do end in one, so this comes second.
+            shows = self._search(name, patient)
+            good = [candidate(show) for score, show in shows if score >= GOOD_SCORE]
+            good.sort(key=lambda show: show.year != year)
+        return (good or [candidate(show) for _, show in shows])[:limit], bool(good)
+
+    def _search(self, text: str, patient: bool) -> List[Any]:
         key = "tvsearch:" + text.casefold()
         shows = self.cache.get(key, DAY)
         if shows is None:
             answer = self.client.get_json(self.base + "/search/shows", {"q": text}, patient) or []
             shows = [[float(entry.get("score") or 0), _short(entry["show"])] for entry in answer if entry.get("show")]
             self.cache.put(key, shows)
-        good = [show for score, show in shows if score >= GOOD_SCORE]
-        return [candidate(show) for show in (good or [show for _, show in shows])[:limit]], bool(good)
+        return list(shows)
 
     def by_imdb(self, imdb: str, patient: bool = False) -> Optional[Candidate]:
         key = "tvimdb:" + imdb

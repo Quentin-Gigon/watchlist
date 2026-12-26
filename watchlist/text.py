@@ -5,7 +5,7 @@ from __future__ import annotations
 import datetime as dt
 import re
 import unicodedata
-from typing import Any, NamedTuple, Optional
+from typing import Any, NamedTuple, Optional, Tuple
 from urllib.parse import unquote, urlsplit
 
 MAX_TITLE = 300
@@ -79,6 +79,14 @@ def parse_year(value: Any) -> Optional[int]:
         return None
     year = int(found.group(1))
     return year if 1870 <= year <= 2200 else None
+
+
+def split_year(text: str) -> Tuple[str, Optional[int]]:
+    """“Heat 1995” or “Heat (1995)” as a name and a year. A name that is nothing but a year stays a name."""
+    found = re.search(r"\s*\(?\b((?:18|19|20)\d\d)\)?$", text)
+    if not found or not found.start():
+        return text, None
+    return text[: found.start()], int(found.group(1))
 
 
 class ExternalId(NamedTuple):

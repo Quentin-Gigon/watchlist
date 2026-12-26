@@ -13,7 +13,7 @@ import unicodedata
 from typing import Any, Dict, Iterable, List, NamedTuple, Optional, Sequence, Tuple
 from urllib.parse import quote
 
-from ..text import ExternalId, clean_line, clean_text, match_key, parse_year
+from ..text import ExternalId, clean_line, clean_text, match_key, parse_year, split_year
 from . import Candidate, Details, Fact, Named, SourceBusy, SourceError, Wanted
 from .cache import DAY, Cache
 from .client import Client, Service
@@ -419,9 +419,7 @@ class Wikimedia:
         if not text:
             return []
         # A year at the end helps to choose, but it is not part of the name.
-        ending = re.search(r"\s*\(?\b((?:18|19|20)\d\d)\)?$", text)
-        name = text[: ending.start()] if ending and ending.start() else text
-        year = parse_year(ending.group(1)) if ending and ending.start() else None
+        name, year = split_year(text)
         key = "search:" + match_key(text)
         rows = self.cache.get(key, DAY)
         if rows is None:

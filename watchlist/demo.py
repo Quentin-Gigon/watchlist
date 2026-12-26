@@ -12,7 +12,7 @@ from typing import Any, Dict, List, NamedTuple, Optional, Sequence, Tuple
 from . import library
 from .app import App
 from .sources import Candidate, Details, Episode, Fact, Found, Named, Seed, Source, Suggestion, Wanted
-from .text import ExternalId, match_key
+from .text import ExternalId, match_key, split_year
 
 
 class Entry(NamedTuple):
@@ -369,7 +369,7 @@ class DemoSource(Source):
     available = True
 
     def search(self, text: str, kind: Optional[str] = None, limit: int = 8) -> Found:
-        key = match_key(text)
+        key = match_key(split_year(text)[0])
         found = [
             entry
             for entry in CATALOGUE

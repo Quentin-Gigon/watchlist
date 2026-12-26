@@ -36,6 +36,9 @@ class Searching(SourceCase):
 
     def test_a_year_helps(self):
         self.assertEqual(self.source.search("low tide 1974", "film").candidates[0].year, 1974)
+        for text in ("station road 2015", "Station Road (2015)", "Station Road (1999)"):
+            with self.subTest(text):
+                self.assertEqual([c.title for c in self.source.search(text, "series").candidates], ["Station Road"])
 
     def test_the_second_time_nobody_is_asked(self):
         self.source.search("low tide")

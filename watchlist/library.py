@@ -340,6 +340,12 @@ def _contains(text: Any) -> str:
     return "%" + key + "%"
 
 
+def _words(text: Any) -> List[str]:
+    """What to look for, word by word, so that “strangelove kubrick 1964” finds the film."""
+    words = match_key(str(text or "")).split()[:12]
+    return [word for word in words if word not in ("the", "a", "an")] or words
+
+
 def find_titles(con: sqlite3.Connection, filters: Dict[str, Any]) -> Dict[str, Any]:
     """Filter, sort and page through the list."""
     where: List[str] = []
@@ -372,14 +378,15 @@ def find_titles(con: sqlite3.Connection, filters: Dict[str, Any]) -> Dict[str, A
             "AND match_key(l.name) LIKE ? ESCAPE '\\')",
             _contains(filters["director"]),
         )
-    if filters.get("text"):
-        pattern = _contains(filters["text"])
+    for word in _words(filters.get("text")):
+        pattern = _contains(word)
         match(
-            "(t.match_key LIKE ? ESCAPE '\\' OR match_key(t.original_title) LIKE ? ESCAPE '\\' OR EXISTS "
+            "(t.match_key LIKE ? ESCAPE '\\' OR match_key(t.original_title) LIKE ? ESCAPE '\\' OR t.year = ? OR EXISTS "
             "(SELECT 1 FROM labels l WHERE l.title_id = t.id AND l.type IN ('director', 'creator') "
             "AND match_key(l.name) LIKE ? ESCAPE '\\'))",
             pattern,
             pattern,
+            word,
             pattern,
         )
 

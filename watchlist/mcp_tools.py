@@ -566,7 +566,11 @@ TOOLS: List[Tool] = [
         "be combined, for example status=watched with min_rating=8, or status=want_to_watch with max_minutes=100. "
         "Returns 25 titles at a time and says how to get more.",
         {
-            "text": {"type": "string", "description": "Words from the title or the director's name.", "maxLength": 200},
+            "text": {
+                "type": "string",
+                "description": "Words from the title, the director's name or the year, in any order.",
+                "maxLength": 200,
+            },
             "status": _STATUS,
             "type": {"type": "string", "enum": TYPES, "description": "film or series."},
             "documentary": {"type": "boolean", "description": "true for documentaries only, false for none."},
