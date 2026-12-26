@@ -98,6 +98,9 @@ FILMS = {
               genres=("Q913",), types=("Q93204",)),
         _film("Q107", "Twins", [2008], ["Q902"], 90, "tt9000107", "twins-2008"),
         _film("Q108", "Twins", [2008], ["Q903"], 91, "tt9000108", "twins-2008-1"),
+        _film("Q109", "Hardly Known", [], [], None, "tt9000109"),
+        # A second, almost empty entry for the first film. Wikidata has some of those.
+        _film("Q110", "Papierhafen, Der", [2004], ["Q901"], None, "tt9000101"),
     )
 }  # fmt: skip
 SERIES = _film(

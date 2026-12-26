@@ -294,8 +294,12 @@ function sure(row, decide) {
       h(
         "span",
         {},
-        h("strong", {}, entry?.title || row.title),
-        h("span", { class: "soft" }, [entry ? facts(entry) : inFile(row), row.reason].filter(Boolean).join(". ")),
+        h("strong", {}, entry?.called || entry?.title || row.title),
+        h(
+          "span",
+          { class: "soft" },
+          [entry?.called && entry.title, entry ? facts(entry) : inFile(row), row.reason].filter(Boolean).join(". "),
+        ),
       ),
     ),
   );

@@ -175,17 +175,17 @@ def match_some(database: Database, source: Source) -> bool:
         if not open_import:
             return False
         import_id = open_import["id"]
-        rows = [
-            (row["position"], json.loads(row["data"]))
+        rows = {
+            row["position"]: json.loads(row["data"])
             for row in con.execute(
                 "SELECT position, data FROM import_rows WHERE import_id = ? AND outcome = 'waiting' "
                 "ORDER BY position LIMIT ?",
                 (import_id, BATCH),
             )
-        ]
-        present = {position: _already_there(con, data) for position, data in rows}
+        }
+        present = {position: _already_there(con, data) for position, data in rows.items()}
     verdicts: Dict[int, matching.Verdict] = {}
-    todo = [(position, data) for position, data in rows if not present[position]]
+    todo = [(position, data) for position, data in rows.items() if not present[position]]
 
     references = {position: ExternalId(*next(iter(data["ids"].items()))) for position, data in todo if data["ids"]}
     found = source.lookup(list(references.values()), patient=True) if references else {}
@@ -210,13 +210,14 @@ def match_some(database: Database, source: Source) -> bool:
                 _save(con, import_id, position, PRESENT, "Already in your list.", [], title_id)
         for position, verdict in verdicts.items():
             title_id = None
-            outcome, reason = verdict.outcome, verdict.reason
+            outcome, candidates, reason = verdict
             if outcome == matching.MATCHED:
-                best = verdict.candidates[0]
+                best = candidates[0]
+                candidates = [matching.as_called(rows[position]["title"], best)] + candidates[1:]
                 title_id = find_existing(con, best.kind, best.title, best.year, best.ids)
                 if title_id:
                     outcome, reason = PRESENT, "Already in your list."
-            _save(con, import_id, position, outcome, reason, verdict.candidates[:6], title_id)
+            _save(con, import_id, position, outcome, reason, candidates[:6], title_id)
         left = con.execute(
             "SELECT count(*) FROM import_rows WHERE import_id = ? AND outcome = 'waiting'", (import_id,)
         ).fetchone()[0]
@@ -324,6 +325,10 @@ def _add(con: sqlite3.Connection, data: Dict[str, Any], picked: Optional[Candida
             fields["status"] = "want_to_watch"
         if data.get("documentary"):
             fields["documentary"] = True
+        if picked.called:
+            fields["title"] = picked.called
+        # The file fills in what the film database does not say.
+        fields.update((name, data[name]) for name in ("year", "directors") if data[name] and not getattr(picked, name))
         ids = {scheme: value for scheme, value in data["ids"].items() if scheme not in picked.ids}
         return int(add_title(con, dict(fields, type=picked.kind), ids, details, added_at)["id"])
     kind = data["kind"] or "film"

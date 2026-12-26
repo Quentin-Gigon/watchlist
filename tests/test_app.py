@@ -220,6 +220,29 @@ class Importing(LiveCase):
         self.assertEqual((result["added"], result["by_hand"], result["updated"], result["unchanged"]), (0, 0, 0, 5))
         self.assertEqual(self.everything(), before)
 
+    def test_names_stay_as_in_the_file(self):
+        text = "imdbID,Title,Year\ntt9000101,Der Papierhafen,2004\ntt9000105,Nine Dors Down,1999\n"
+        number = self.start(text)
+        self.match()
+        rows = self.view(number)["rows"]
+        self.assertEqual([row["candidates"][0].get("called") for row in rows], ["Der Papierhafen", None])
+        self.assertEqual(rows[1]["reason"], "Same IMDb number. The file says “Nine Dors Down”.")
+        self.save(number)
+        self.app.worker.step()
+        titles = self.everything()
+        # Another real name is kept, a mistake is not.
+        self.assertEqual(sorted(titles), ["Der Papierhafen", "Nine Doors Down"])
+        self.assertEqual((titles["Der Papierhafen"]["runtime"], titles["Der Papierhafen"]["original_title"]), (112, ""))
+        self.assertEqual(self.match_and_save(text)["unchanged"], 2)
+
+    def test_the_file_fills_what_the_film_database_lacks(self):
+        self.match_and_save("imdbID,Title,Year,Directors\ntt9000109,Hardly Known,1980,Bruno Keller\n")
+        self.app.worker.step()
+        entry = self.everything()["Hardly Known"]
+        self.assertEqual(
+            (entry["year"], entry["directors"], entry["ids"]["wikidata"]), (1980, ["Bruno Keller"], "Q109")
+        )
+
     def test_another_film_with_the_same_name_and_year(self):
         self.match_and_save("Title,Year,Directors,Rating\nTwins,2008,Chiara Moss,9\n")
         result = self.match_and_save("Title,Year,Directors,Rating\nTwins,2008,Bruno Keller,3\n")

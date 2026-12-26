@@ -257,7 +257,8 @@ def describe(con: sqlite3.Connection, rows: Sequence[sqlite3.Row]) -> List[Dict[
         entry: Dict[str, Any] = {
             "id": row["id"],
             "title": row["title"],
-            "original_title": row["original_title"],
+            # Only worth showing when it is another name.
+            "original_title": "" if match_key(row["original_title"]) == row["match_key"] else row["original_title"],
             "year": row["year"],
             "type": row["kind"],
             "documentary": bool(row["documentary"]),

@@ -501,7 +501,9 @@ class Wikimedia:
                 query = "haswbstatement:" + "|".join("{}={}".format(prop, r.value) for r in chunk)
                 rows = self._search(query, 50, patient)
                 entities = self.entities((row["title"] for row in rows), patient)
-                by_code = {code: entity for entity in entities.values() for code in entity.codes}
+                # Some films have a second, almost empty entry. The best known one comes last and stays.
+                ordered = sorted(entities.values(), key=lambda e: (len(e.articles), len(e.names), -int(e.id[1:])))
+                by_code = {code: entity for entity in ordered for code in entity.codes}
                 for reference in chunk:
                     entity = by_code.get("{}={}".format(scheme, reference.value))
                     if entity:

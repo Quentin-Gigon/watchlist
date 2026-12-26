@@ -6,6 +6,7 @@ used without asking, and every decision comes with its reason.
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import List, NamedTuple, Optional, Sequence, Tuple
 
 from .sources import Candidate, Wanted
@@ -44,11 +45,22 @@ def same_people(ours: Sequence[str], theirs: Sequence[str]) -> Optional[bool]:
     if left & right:
         return True
     # “Bong Joon Ho” and “Bong Joon-ho”, or family name first.
-    return bool({_letters(name) for name in left} & {_letters(name) for name in right})
+    if {_letters(name) for name in left} & {_letters(name) for name in right}:
+        return True
+    return any(_same_but_for_the_middle(one, other) for one in left for other in right)
 
 
 def _letters(name: str) -> str:
     return "".join(sorted(name.replace(" ", "")))
+
+
+def _same_but_for_the_middle(one: str, other: str) -> bool:
+    """“Alejandro G. Iñárritu” and “Alejandro González Iñárritu”, or no middle name at all."""
+    a, b = one.split(), other.split()
+    if min(len(a), len(b)) < 2 or (a[0], a[-1]) != (b[0], b[-1]):
+        return False
+    short, long = sorted((" ".join(a[1:-1]), " ".join(b[1:-1])), key=len)
+    return long.startswith(short)
 
 
 def by_identifier(want: Wanted, candidate: Candidate, site: str) -> Verdict:
@@ -59,7 +71,12 @@ def by_identifier(want: Wanted, candidate: Candidate, site: str) -> Verdict:
         return Verdict(UNSURE, [candidate], "The {} number belongs to another name.".format(site))
     if want.kind and want.kind != candidate.kind:
         return Verdict(UNSURE, [candidate], "The file says {}, but this is a {}.".format(want.kind, candidate.kind))
-    return Verdict(MATCHED, [candidate], "Same {} number.".format(site))
+    reason = "Same {} number.".format(site)
+    if not named:
+        reason += " The file says “{}”.".format(want.title)
+    if apart:
+        reason += " The file says {}.".format(want.year)
+    return Verdict(MATCHED, [candidate], reason)
 
 
 def by_name(want: Wanted, candidates: Sequence[Candidate]) -> Verdict:
@@ -102,6 +119,13 @@ def by_name(want: Wanted, candidates: Sequence[Candidate]) -> Verdict:
             return Verdict(UNSURE, ordered, "Same name, but another year.")
         return Verdict(UNSURE, ordered, "Same name, but the file has no year to check.")
     return Verdict(UNSURE, ordered, "No exact match. These come closest.")
+
+
+def as_called(title: str, candidate: Candidate) -> Candidate:
+    """People look for a film under the name they wrote down, as long as it is one of its names."""
+    if title and match_key(title) != match_key(candidate.title) and _same_name(Wanted(title), candidate):
+        return replace(candidate, called=title)
+    return candidate
 
 
 def _reason(want: Wanted, candidate: Candidate) -> str:

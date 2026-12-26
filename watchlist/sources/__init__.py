@@ -79,12 +79,14 @@ class Candidate:
     note: str = ""
     ids: Dict[str, str] = field(default_factory=dict)
     source: str = ""
+    # What a file calls it, when that is one of its real names but not the title above.
+    called: str = ""
     # Other names and release years, used to compare but never shown or stored.
     names: List[str] = field(default_factory=list)
     years: List[int] = field(default_factory=list)
 
     def as_dict(self) -> Dict[str, Any]:
-        return {
+        result = {
             "type": self.kind,
             "title": self.title,
             "year": self.year,
@@ -95,6 +97,7 @@ class Candidate:
             "ids": self.ids,
             "source": self.source,
         }
+        return dict(result, called=self.called) if self.called else result
 
     @classmethod
     def from_dict(cls, data: Dict[str, Any]) -> "Candidate":
@@ -108,6 +111,7 @@ class Candidate:
             note=data.get("note") or "",
             ids=dict(data.get("ids") or {}),
             source=data.get("source") or "",
+            called=data.get("called") or "",
         )
 
 
