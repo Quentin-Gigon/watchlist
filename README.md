@@ -24,7 +24,7 @@ You need Python 3.9 or newer. On a Mac, typing `python3` in the Terminal offers 
    git clone https://github.com/Quentin-Gigon/watchlist.git
    ```
 
-2. Start it:
+2. Start it. If you took the ZIP file, the folder is called `watchlist-main`:
 
    ```sh
    cd watchlist
@@ -41,7 +41,7 @@ Watchlist runs until you close the window or press Ctrl+C. It can also [start by
 
 Choose Settings, then Import a file. Watchlist looks up every title and shows you what it found, what it is unsure about and what it could not find. Nothing is saved before you have seen that. You can import the same file again later: nothing is added twice, and your ratings stay as they are.
 
-- **Letterboxd:** Settings, Data, Export your data. Choose the ZIP file as it is.
+- **Letterboxd:** Settings, Data, Export your data. Choose the ZIP file as it is. If your Mac has unpacked it already, right-click the folder and choose Compress.
 - **IMDb:** open your ratings, your watchlist or a list, and choose Export. That gives you a CSV file.
 - **Anything else:** a CSV file with a `Title` column. These help to find the right one: `imdbID`, `Year`, `Directors`, `Type` (film, series or documentary), `Status` (want to watch, watching, watched or dropped) and `Rating` (1 to 10).
 
@@ -118,7 +118,7 @@ Everything is in one folder outside the code. `--data` or `WATCHLIST_DATA` moves
 
 **Backup.** Watchlist copies your list to `backups` in that folder every day and keeps the last 14 copies. Settings, Export, Everything gives you a file to keep somewhere else, and Restore a backup reads it again. In the Terminal, use `python3 -m watchlist backup my-list.db` and `python3 -m watchlist restore my-list.db`.
 
-**Update.** Run `git pull` and start Watchlist again. With Docker, run `git pull` and `docker compose up -d --build`. If the format of the list has changed, Watchlist makes a copy first and then converts it.
+**Update.** Run `git pull` and start Watchlist again. Without git, download the ZIP file again and replace the folder. With Docker, run `git pull` and `docker compose up -d --build`. If the format of the list has changed, Watchlist makes a copy first and then converts it.
 
 **Settings.** The command line comes first, then environment variables, then a file named `config.json` in the data folder.
 

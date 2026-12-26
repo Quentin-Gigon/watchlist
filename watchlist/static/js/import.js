@@ -41,7 +41,11 @@ export default async function importer({ go, onLeave }) {
         "dl",
         {},
         h("dt", {}, "Letterboxd"),
-        h("dd", {}, "Settings, Data, Export your data. Choose the ZIP file as it is."),
+        h(
+          "dd",
+          {},
+          "Settings, Data, Export your data. Choose the ZIP file as it is. If your Mac has unpacked it already, right-click the folder and choose Compress.",
+        ),
         h("dt", {}, "IMDb"),
         h("dd", {}, "Your ratings or a list, then Export. Choose the CSV file."),
         h("dt", {}, "Anything else"),

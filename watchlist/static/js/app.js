@@ -27,33 +27,38 @@ let leaving = [];
 let turn = 0;
 let depth = 0; // how many pages of the app lie behind this one
 
-/** Shows the page for the current address. */
-async function show({ isBack = false, top = 0 } = {}) {
+/** Shows the page for the current address. Gently means: only if all goes well. */
+async function show({ isBack = false, top = 0, gently = false } = {}) {
   const mine = ++turn;
-  const address = new URL(location.href);
-  const [pattern, name, build] = PAGES.find(([pattern]) => pattern.test(address.pathname)) || [];
+  const { pathname: to, searchParams } = new URL(location.href);
+  const [pattern, name, build] = PAGES.find(([pattern]) => pattern.test(to)) || [];
   const onLeave = [];
   let page;
   try {
     await ready;
     if (!build) throw new Problem("There is nothing at this address.", 404);
     page = await build({
-      params: address.pathname.match(pattern).slice(1),
-      query: address.searchParams,
+      params: to.match(pattern).slice(1),
+      query: searchParams,
       isBack,
       go,
-      replace: (path) => history.replaceState(history.state, "", path),
+      replace: (path) => address("replaceState", history.state, path),
       onLeave: (run) => onLeave.push(run),
     });
   } catch (problem) {
+    if (gently && problem.status !== 401) return;
     page = problem.status === 401 ? signIn() : trouble(problem);
   }
-  // Something else was opened in the meantime.
-  if (mine !== turn) return onLeave.forEach((run) => run());
+  /** Something else was opened in the meantime. */
+  const outdated = () => {
+    if (mine !== turn) onLeave.forEach((run) => run());
+    return mine !== turn;
+  };
+  if (outdated()) return;
 
   const from = main.dataset.path;
-  const to = address.pathname;
   grow(from, to, () => {
+    if (outdated()) return;
     leaving.forEach((run) => run());
     leaving = onLeave;
     fill(main, name === "title" && depth > 0 && back(), page.content);
@@ -161,14 +166,24 @@ function signIn() {
 
 // Addresses. The browser keeps them, and how far down each page was.
 
-const keep = () => history.replaceState({ ...history.state, top: scrollY }, "");
+/** Safari only allows 100 changes in 10 seconds. Fast typing in the search can be more than that. */
+function address(change, state, path) {
+  try {
+    history[change](state, "", path);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+const keep = () => address("replaceState", { ...history.state, top: scrollY });
 
 function go(path) {
   if (path === location.pathname + location.search) return show();
   keep();
   depth += 1;
-  history.pushState({ depth }, "", path);
-  show();
+  if (address("pushState", { depth }, path)) show();
+  else location.assign(path);
 }
 
 addEventListener("popstate", (event) => {
@@ -206,10 +221,20 @@ document.addEventListener("click", (event) => {
   const link = event.target.closest?.("a[href]");
   if (!link || event.defaultPrevented || event.button) return;
   if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-  const address = new URL(link.href);
-  if (address.origin !== location.origin || link.target || link.hasAttribute("download") || address.hash) return;
+  const { origin, pathname, search, hash } = new URL(link.href);
+  if (origin !== location.origin || link.target || link.hasAttribute("download") || hash) return;
   event.preventDefault();
-  go(address.pathname + address.search);
+  go(pathname + search);
+});
+
+// On a phone the app stays open for days. Whoever comes back to it sees what is true now: what else was
+// added or watched in the meantime, and when a film that starts now would end.
+let away;
+document.addEventListener("visibilitychange", () => {
+  const minutes = (Date.now() - away) / 60000;
+  if (document.hidden) away = Date.now();
+  else if (minutes > 5 && /^\/(list|rate)?$/.test(location.pathname))
+    show({ isBack: true, top: scrollY, gently: true });
 });
 
 history.scrollRestoration = "manual";

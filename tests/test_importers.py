@@ -70,6 +70,22 @@ class Letterboxd(unittest.TestCase):
         self.assertEqual(read("ratings.csv", RATINGS.encode()).rows[0].rating, 9)
         self.assertEqual(read("diary.csv", DIARY.encode()).rows[0].watched_on, "2024-01-31")
 
+    def test_a_folder_compressed_on_a_mac(self):
+        """Safari unpacks the export by itself. Compressing the folder again adds a few files."""
+        target = io.BytesIO()
+        with zipfile.ZipFile(target, "w") as archive:
+            for name, text in (
+                ("letterboxd-someone/.DS_Store", "x"),
+                ("letterboxd-someone/likes/watched.csv", RATINGS),
+                ("letterboxd-someone/watched.csv", WATCHED),
+                ("__MACOSX/letterboxd-someone/._watched.csv", "x"),
+                ("__MACOSX/watched.csv", "x"),
+            ):
+                archive.writestr(name, text)
+        self.assertEqual(
+            [row.title for row in read("Archive.zip", target.getvalue()).rows], ["The Paper Harbour", "Low Tide"]
+        )
+
     def test_stars(self):
         self.assertEqual(
             [importers._stars(t) for t in ("0.5", "5", "3.5", "", "0", "5.5", "3.3", "x", "nan", "inf")],
