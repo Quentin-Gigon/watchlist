@@ -1,0 +1,77 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: Python ${{ matrix.python }}, ${{ matrix.system }}
+    runs-on: ${{ matrix.system }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { system: ubuntu-latest, python: "3.x" }
+          - { system: macos-latest, python: "3.x" }
+          - { system: windows-latest, python: "3.x" }
+          # Python 3.9 is not ready-made for the newest Ubuntu, nor for a Mac: see the next job.
+          - { system: ubuntu-24.04, python: "3.9" }
+          - { system: windows-latest, python: "3.9" }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -W error::ResourceWarning -m unittest
+
+  macos-python:
+    name: Python 3.9, macos-latest
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: /usr/bin/python3 --version
+      - run: /usr/bin/python3 -m unittest
+
+  docker:
+    name: Docker
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      WATCHLIST_PASSWORD: only-for-this-test
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker compose up --detach --build --wait --wait-timeout 60
+      - name: Sign in and read the empty list
+        run: |
+          curl --fail --silent --show-error --header "Authorization: Bearer $WATCHLIST_PASSWORD" http://localhost:8420/api/state
+      - if: always()
+        run: docker compose logs && docker compose down --volumes
+
+  style:
+    name: Style
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: pipx run ruff==0.17.8 check .
+      - run: pipx run ruff==0.17.8 format --check .
+      - run: npx --yes prettier@3.10.3 --check --print-width 120 watchlist/static/js
