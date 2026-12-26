@@ -1,7 +1,7 @@
 // The queue of watched titles without a rating: one tap each.
 
 import { get, patch, post } from "./api.js";
-import { attempt, fill, h, place, speak } from "./dom.js";
+import { attempt, fill, h, place, released, speak } from "./dom.js";
 import { empty, facts, keypad } from "./parts.js";
 import { tile } from "./tile.js";
 
@@ -73,8 +73,9 @@ export default async function rate({ onLeave }) {
     busy = false;
   }
 
-  function next(step) {
+  async function next(step) {
     last.push(step);
+    await released();
     at += 1;
     draw();
     const entry = titles[at];
@@ -84,13 +85,13 @@ export default async function rate({ onLeave }) {
   const give = (entry, rating, button) =>
     once(button, async () => {
       await patch(`titles/${entry.id}`, { rating });
-      next({ entry, rating });
+      await next({ entry, rating });
     });
 
   const skip = (entry, button) =>
     once(button, async () => {
       await post(`titles/${entry.id}/skip`);
-      next({ entry });
+      await next({ entry });
     });
 
   const back = (button) =>

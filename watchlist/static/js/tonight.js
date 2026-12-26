@@ -1,7 +1,7 @@
 // The home page: what to watch now, from your own list.
 
 import { get, post, query } from "./api.js";
-import { attempt, fill, h, speak, toast } from "./dom.js";
+import { attempt, fill, h, released, speak, toast } from "./dom.js";
 import { empty, endsAt, episode, facts, pick, spoken } from "./parts.js";
 import { tile } from "./tile.js";
 
@@ -177,6 +177,7 @@ function carryOn(section, entries) {
     seen.addEventListener("click", () =>
       attempt(seen, async () => {
         const after = await mark(true);
+        await released();
         toast(`${entry.title}, ${episode(next).toLowerCase()}: seen.`, "Undo", () =>
           attempt(null, async () => {
             await mark(false);

@@ -1,7 +1,7 @@
 // The list as a wall of cards. Everything is loaded once and filtered here, so it answers at once.
 
 import { get } from "./api.js";
-import { fill, h, place, speak } from "./dom.js";
+import { fill, h, place, released, speak } from "./dom.js";
 import { STATUSES, empty, onWall, pick } from "./parts.js";
 
 const FIRST = 60; // cards drawn at once; the rest follow in the next moments
@@ -48,6 +48,7 @@ export default async function list({ query, replace, isBack, onLeave }) {
   const choices = h("div", { class: "choices" });
   const news = h("p", { class: "note", role: "status" });
   let drawing;
+  let offered;
 
   const search = h("input", {
     type: "search",
@@ -118,19 +119,23 @@ export default async function list({ query, replace, isBack, onLeave }) {
     );
     const genres = [...new Set(known.titles.flatMap((entry) => entry.genres))].sort();
     if (filters.genre && !genres.includes(filters.genre)) genres.push(filters.genre);
-    fill(
-      choices,
-      pick("Kind", KINDS, filters.kind, (value) => set("kind", value)),
-      pick("Genre", [["", "Any genre"], ...genres.map((name) => [name, name])], filters.genre, (value) =>
-        set("genre", value),
-      ),
-      pick(
-        "Order",
-        Object.entries(ORDERS).map(([key, [text]]) => [key, text]),
-        filters.sort,
-        (value) => set("sort", value),
-      ),
-    );
+    const options = JSON.stringify([genres, filters.kind, filters.genre, filters.sort]);
+    // Menus stay as they are when nothing in them changed, because one that is open would close.
+    if (options !== offered)
+      fill(
+        choices,
+        pick("Kind", KINDS, filters.kind, (value) => set("kind", value)),
+        pick("Genre", [["", "Any genre"], ...genres.map((name) => [name, name])], filters.genre, (value) =>
+          set("genre", value),
+        ),
+        pick(
+          "Order",
+          Object.entries(ORDERS).map(([key, [text]]) => [key, text]),
+          filters.sort,
+          (value) => set("sort", value),
+        ),
+      );
+    offered = options;
 
     const found = chosen();
     clearTimeout(drawing);
@@ -179,6 +184,15 @@ export default async function list({ query, replace, isBack, onLeave }) {
     return changed;
   }
 
+  /** Shows what has changed since, but not under somebody's finger. */
+  async function update() {
+    if (!(await load())) return;
+    await released();
+    const stay = place(controls);
+    draw(Infinity);
+    stay();
+  }
+
   // While details of freshly added titles are still on their way, look again now and then.
   let timer;
   async function watch() {
@@ -188,7 +202,7 @@ export default async function list({ query, replace, isBack, onLeave }) {
     news.textContent = `Looking up details for ${pending} ${pending === 1 ? "title" : "titles"}. ${problem}`.trim();
     timer = setTimeout(async () => {
       try {
-        if (await load()) draw(wall.children.length);
+        await update();
         await watch();
       } catch {
         // The next visit tries again.
@@ -203,11 +217,7 @@ export default async function list({ query, replace, isBack, onLeave }) {
   const kept = isBack && known;
   if (!kept) await load();
   draw(kept ? Infinity : FIRST);
-  if (kept)
-    load().then(
-      (changed) => changed && draw(Infinity),
-      () => {},
-    );
+  if (kept) update().catch(() => {});
   watch().catch(() => {});
 
   return {

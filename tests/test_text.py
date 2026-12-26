@@ -73,7 +73,7 @@ class Cleaning(unittest.TestCase):
 
     def test_dates_and_years(self):
         self.assertEqual(parse_date("2024-02-29"), "2024-02-29")
-        for bad in ("2023-02-29", "24-01-01", "2024-1-1", "yesterday", None, "2024-01-01T00:00"):
+        for bad in ("2023-02-29", "24-01-01", "2024-1-1", "yesterday", None, "2024-01-01T00:00", "0024-01-01"):
             with self.subTest(bad):
                 self.assertIsNone(parse_date(bad))
         self.assertEqual(parse_year("1994-05-12"), 1994)

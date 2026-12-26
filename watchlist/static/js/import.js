@@ -21,7 +21,12 @@ export default async function importer({ go, onLeave }) {
       accept: ".zip,.csv,text/csv,application/zip",
     });
     const label = h("label", { class: "button", for: "file" }, "Choose a file");
-    input.addEventListener("change", () => input.files[0] && send(input.files[0], label));
+    input.addEventListener("change", () => {
+      const [file] = input.files;
+      // Otherwise choosing the same file again, after correcting it, would do nothing.
+      input.value = "";
+      if (file) send(file, label);
+    });
     // Dropping a file on the page works too.
     page.ondragover = (event) => event.preventDefault();
     page.ondrop = (event) => {
@@ -101,6 +106,7 @@ export default async function importer({ go, onLeave }) {
         onclick: (event) =>
           attempt(event.currentTarget, async () => {
             await remove(`imports/${id}`);
+            clearTimeout(timer);
             choose();
           }),
       },

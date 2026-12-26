@@ -1,59 +1,141 @@
 // One title: what it is, and what you did with it.
 
 import { get, patch, post, remove } from "./api.js";
-import { attempt, fill, h, outside, place, speak, toast } from "./dom.js";
+import { attempt, fill, h, outside, place, released, speak, toast } from "./dom.js";
 import { STATUSES, day, episode, facts, keypad, people, pick, statusesFor, today } from "./parts.js";
 import { tile } from "./tile.js";
 
 const SITES = { wikidata: "Wikidata", wikipedia: "Wikipedia", tvmaze: "TVmaze", commons: "Wikimedia Commons" };
 
-export default async function title({ params: [id], go }) {
+export default async function title({ params: [id], go, onLeave }) {
   let entry = await get(`titles/${id}`);
-  const page = h("article", { class: "title" });
+  const side = h("div", { class: "side" });
+  const main = h("div", { class: "main" });
+  const page = h("article", { class: "title" }, side, main);
+  let gone = false;
+  let face;
+
+  // Your own fields save themselves. They stay in the page while the rest is drawn again around them,
+  // so nobody is interrupted while typing.
+  let typing;
+  const own = {
+    note: h(
+      "textarea",
+      {
+        id: "note",
+        rows: 2,
+        maxlength: 5000,
+        onchange: () => keep("note", "Note saved"),
+        oninput: () => {
+          clearTimeout(typing);
+          typing = setTimeout(() => keep("note"), 1000);
+        },
+      },
+      entry.note,
+    ),
+    link: h("input", {
+      id: "link",
+      type: "url",
+      inputmode: "url",
+      value: entry.link,
+      placeholder: "https://",
+      onchange: () => keep("link", "Link saved"),
+    }),
+    watched_on: h("input", {
+      id: "watched-on",
+      type: "date",
+      value: entry.watched_on || "",
+      min: "1900-01-01",
+      onchange: () => keep("watched_on", "Date saved"),
+      onblur: () =>
+        own.watched_on.validity.valid || toast("This date is not saved. It has to be complete, and not in the future."),
+    }),
+  };
+  const numbers = h("div", {});
+  const when = h("p", { class: "field" }, h("label", { for: "watched-on" }, "Watched on"), own.watched_on);
+  const rating = h("section", {}, h("h2", {}, "Your rating"), numbers, when);
+  const note = h("section", {}, h("h2", {}, h("label", { for: "note" }, "Your note")), own.note);
+  const way = h("p", { class: "field" });
+  const link = h("section", {}, h("h2", {}, h("label", { for: "link" }, "Your link")), own.link, way);
+
+  /** Saves one of your own fields, unless the server has it like that already. */
+  function keep(name, words) {
+    const value = own[name].value.trim();
+    if (name === "note") clearTimeout(typing);
+    // While a year is being typed, the date goes through the years 2, 20 and 202.
+    if (name === "watched_on" && !own[name].validity.valid) return;
+    if (value !== (entry[name] || "")) save(null, { [name]: value }, words);
+    else if (words) speak(words);
+  }
+  onLeave(() => gone || Object.keys(own).forEach((name) => keep(name)));
+
+  /** What the server says now. Your own fields follow only if it is news, and not while you are in them. */
+  function take(after) {
+    for (const [name, field] of Object.entries(own)) {
+      const news = (after[name] || "") !== (entry[name] || "");
+      if (news && field !== document.activeElement) field.value = after[name] || "";
+    }
+    entry = after;
+  }
 
   /** Sends a change, then shows what came back. */
+  let sending;
   function change(button, run, words) {
-    const back = place(page);
-    return attempt(button, async () => {
-      entry = await run();
+    const before = place(page);
+    const sent = attempt(button, async () => {
+      take(await run());
+      await released();
+      const now = place(page);
       draw();
-      back();
+      now();
+      before();
       if (words) speak(words);
       return true;
     });
+    sending = Promise.all([sending, sent]);
+    return sent;
   }
   const save = (button, changes, words) => change(button, () => patch(`titles/${id}`, changes), words);
   const send = (button, path, body) => change(button, () => post(`titles/${id}/${path}`, body));
 
+  async function takeOff(button) {
+    await sending; // a note that is on its way goes first
+    if (!(await attempt(button, () => remove(`titles/${id}`)))) return;
+    gone = true;
+    go("/list");
+    toast(`${entry.title} is off your list.`, "Undo", () =>
+      attempt(null, async () => {
+        await post(`removed/${id}`);
+        go(`/title/${id}`);
+      }),
+    );
+  }
+
   function draw() {
     // After a change, what was open stays open.
-    const open = page.firstChild && [...page.querySelectorAll("details[open]")].map((node) => node.dataset.key);
+    const open = main.firstChild && [...main.querySelectorAll("details[open]")].map((node) => node.dataset.key);
+    // A picture that is put in again flickers.
+    const looks = [entry.poster, entry.title, entry.tint, people(entry)[0]].join("\n");
+    if (looks !== face) fill(side, tile(entry, "(min-width: 760px) 340px, 58vw"));
+    face = looks;
+    fill(numbers, keys(entry, save));
+    rating.hidden = entry.status === "want_to_watch" && !entry.rating;
+    when.hidden = entry.status !== "watched" && !entry.watched_on;
+    if (own.watched_on.max !== today()) own.watched_on.max = today();
+    way.hidden = !entry.link;
+    fill(way, entry.link && outside(entry.link, "Open"));
     fill(
-      page,
-      h("div", { class: "side" }, tile(entry, "(min-width: 760px) 340px, 58vw")),
-      h(
-        "div",
-        { class: "main" },
-        heading(entry),
-        status(entry, save),
-        entry.type === "series" && episodes(entry, send),
-        entry.status !== "want_to_watch" || entry.rating ? watched(entry, save) : null,
-        about(entry),
-        yours(entry, save),
-        more(entry, save, send, async (button) => {
-          const done = await attempt(button, () => remove(`titles/${id}`));
-          if (!done) return;
-          go("/list");
-          toast(`${entry.title} is off your list.`, "Undo", () =>
-            attempt(null, async () => {
-              await post(`removed/${id}`);
-              go(`/title/${id}`);
-            }),
-          );
-        }),
-      ),
+      main,
+      heading(entry),
+      status(entry, save),
+      entry.type === "series" && episodes(entry, send),
+      rating,
+      about(entry),
+      note,
+      link,
+      more(entry, save, send, takeOff),
     );
-    if (open) for (const node of page.querySelectorAll("details")) node.open = open.includes(node.dataset.key);
+    if (open) for (const node of main.querySelectorAll("details")) node.open = open.includes(node.dataset.key);
   }
 
   draw();
@@ -95,35 +177,19 @@ function status(entry, save) {
   );
 }
 
-function watched(entry, save) {
-  const date = h("input", {
-    type: "date",
-    id: "watched-on",
-    "data-key": "watched-on",
-    value: entry.watched_on || "",
-    max: today(),
-    onchange: () => save(null, { watched_on: date.value || null }),
-  });
-  return h(
-    "section",
-    {},
-    h("h2", {}, "Your rating"),
-    keypad(entry.rating, (number, button) =>
-      save(
-        button,
-        { rating: number === entry.rating ? null : number },
-        number === entry.rating ? "Rating removed" : `Rated ${number}`,
-      ),
+const keys = (entry, save) =>
+  keypad(entry.rating, (number, button) =>
+    save(
+      button,
+      { rating: number === entry.rating ? null : number },
+      number === entry.rating ? "Rating removed" : `Rated ${number}`,
     ),
-    (entry.status === "watched" || entry.watched_on) &&
-      h("p", { class: "field" }, h("label", { for: "watched-on" }, "Watched on"), date),
   );
-}
 
 function episodes(entry, send) {
   const { next, seen, aired, total } = entry.progress || {};
   const all = entry.seasons || [];
-  if (!total) return seasonsByHand(send);
+  if (!total) return h("section", {}, h("h2", {}, "Episodes"), seasonsByHand(send));
   const last = all.filter(({ season }) => season > 0).length;
   const over = entry.status === "watched" || entry.status === "dropped";
   // A series can be watched without a single tick. Then there is nothing to count.
@@ -229,35 +295,35 @@ function episodes(entry, send) {
 }
 
 /** For series the database does not know: only the number of episodes is needed. */
-function seasonsByHand(send) {
+function seasonsByHand(send, seasons = []) {
   const field = h("input", {
     type: "text",
     id: "sizes",
+    value: seasons.map(({ episodes }) => episodes.length).join(", "),
     placeholder: "8, 10, 10",
     autocomplete: "off",
   });
   return h(
-    "section",
-    {},
-    h("h2", {}, "Episodes"),
-    h(
-      "form",
-      {
-        class: "inline",
-        onsubmit: (event) => {
-          event.preventDefault();
-          send(event.submitter, "seasons", {
-            sizes: field.value
-              .split(/[^\d]+/)
-              .filter(Boolean)
-              .map(Number),
-          });
-        },
+    "form",
+    {
+      class: "inline",
+      onsubmit: (event) => {
+        event.preventDefault();
+        send(event.submitter, "seasons", {
+          sizes: field.value
+            .split(/[^\d]+/)
+            .filter(Boolean)
+            .map(Number),
+        });
       },
-      h("label", { for: "sizes" }, "To tick episodes, type how many each season has."),
-      field,
-      h("button", { class: "quiet" }, "Save"),
+    },
+    h(
+      "label",
+      { for: "sizes" },
+      seasons.length ? "How many episodes each season has." : "To tick episodes, type how many each season has.",
     ),
+    field,
+    h("button", { class: "quiet" }, "Save"),
   );
 }
 
@@ -282,33 +348,6 @@ function about(entry) {
   );
 }
 
-function yours(entry, save) {
-  const note = h(
-    "textarea",
-    { id: "note", "data-key": "note", rows: 2, onchange: () => save(null, { note: note.value }, "Note saved") },
-    entry.note,
-  );
-  const link = h("input", {
-    id: "link",
-    "data-key": "link",
-    type: "url",
-    inputmode: "url",
-    value: entry.link || "",
-    placeholder: "https://",
-    onchange: () => save(null, { link: link.value }, "Link saved"),
-  });
-  return [
-    h("section", {}, h("h2", {}, h("label", { for: "note" }, "Your note")), note),
-    h(
-      "section",
-      {},
-      h("h2", {}, h("label", { for: "link" }, "Your link")),
-      link,
-      entry.link && h("p", { class: "field" }, outside(entry.link, "Open")),
-    ),
-  ];
-}
-
 function more(entry, save, send, takeOff) {
   const kinds =
     entry.type === "series"
@@ -322,6 +361,7 @@ function more(entry, save, send, takeOff) {
         ];
   const poster = entry.poster && entry.sources.find(({ field }) => field === "poster");
   const lookedUp = Object.keys(entry.ids).length > 0;
+  const counted = entry.sources.some(({ field, source }) => field === "episodes" && source === "you");
   const field = h("input", {
     type: "text",
     id: "connect",
@@ -406,6 +446,7 @@ function more(entry, save, send, takeOff) {
         field,
         h("button", { class: "quiet" }, "Use this"),
       ),
+      counted && seasonsByHand(send, entry.seasons),
     ),
     h(
       "p",

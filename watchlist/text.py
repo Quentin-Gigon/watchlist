@@ -12,6 +12,8 @@ from urllib.parse import unquote, urlsplit
 MAX_TITLE = 300
 MAX_NOTE = 5000
 MAX_LINK = 2000
+FIRST_YEAR = 1870
+LAST_YEAR = 2200
 
 _ARTICLES_AT_END = re.compile(r"^(.+), (the|a|an|le|la|les|l'|der|die|das|il|lo|el|los|las)$", re.I)
 _LEADING_ARTICLE = re.compile(r"^(the|a|an) (?=\S)")
@@ -64,14 +66,15 @@ def match_key(title: str) -> str:
 
 
 def parse_date(value: Any) -> Optional[str]:
-    """A real calendar date as YYYY-MM-DD, or None."""
+    """A real calendar date since there are films, as YYYY-MM-DD, or None."""
     text = str(value or "").strip()
     if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", text):
         return None
     try:
-        return dt.date.fromisoformat(text).isoformat()
+        date = dt.date.fromisoformat(text)
     except ValueError:
         return None
+    return date.isoformat() if date.year >= FIRST_YEAR else None
 
 
 def parse_year(value: Any) -> Optional[int]:
@@ -79,7 +82,7 @@ def parse_year(value: Any) -> Optional[int]:
     if not found:
         return None
     year = int(found.group(1))
-    return year if 1870 <= year <= 2200 else None
+    return year if FIRST_YEAR <= year <= LAST_YEAR else None
 
 
 def split_year(text: str) -> Tuple[str, Optional[int]]:

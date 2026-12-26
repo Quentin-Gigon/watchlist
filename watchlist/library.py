@@ -14,6 +14,8 @@ from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 from .db import now
 from .sources import Details, Episode, Fact, Named
 from .text import (
+    FIRST_YEAR,
+    LAST_YEAR,
     clean_line,
     clean_link,
     clean_text,
@@ -142,7 +144,7 @@ def check_fields(changes: Dict[str, Any]) -> Dict[str, Any]:
                 raise Invalid("Documentary must be true or false.")
             clean[key] = 1 if value else 0
         elif key == "year":
-            clean[key] = _in_range(value, 1870, 2200, "The year must be a number such as 1994.")
+            clean[key] = _in_range(value, FIRST_YEAR, LAST_YEAR, "The year must be a number such as 1994.")
         elif key == "status":
             clean[key] = _choice(value, STATUSES, "The status must be one of: {}.".format(", ".join(STATUSES)))
         elif key == "rating":

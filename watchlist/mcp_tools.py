@@ -15,7 +15,7 @@ from . import library, taste
 from .app import App, tonight
 from .library import STATUS_NAMES, Ambiguous, Duplicate, Invalid, Problem, name_of
 from .sources import ORIGINS, SourceError
-from .text import clean_line, number, plural, whole_number
+from .text import FIRST_YEAR, LAST_YEAR, clean_line, number, plural, whole_number
 
 INSTRUCTIONS = (
     "Watchlist holds one person's films, series and documentaries: what they want to watch, are watching, "
@@ -50,8 +50,8 @@ _TITLE = {
 _YEAR = {
     "type": "integer",
     "description": "Release year, to tell titles with the same name apart.",
-    "minimum": 1870,
-    "maximum": 2200,
+    "minimum": FIRST_YEAR,
+    "maximum": LAST_YEAR,
 }
 _WHICH = {"id": _ID, "title": _TITLE, "year": _YEAR}
 

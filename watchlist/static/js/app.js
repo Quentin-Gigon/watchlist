@@ -164,6 +164,7 @@ function signIn() {
 const keep = () => history.replaceState({ ...history.state, top: scrollY }, "");
 
 function go(path) {
+  if (path === location.pathname + location.search) return show();
   keep();
   depth += 1;
   history.pushState({ depth }, "", path);
@@ -183,6 +184,22 @@ addEventListener(
     settling = setTimeout(keep, 150);
   },
   { passive: true },
+);
+
+// Pages are drawn again after every change. So the second half of a double click could land on something
+// new: the next episode, or the same number, which takes the rating back. It does not count.
+let before = {};
+document.addEventListener(
+  "click",
+  (event) => {
+    const { target, detail, clientX: x, clientY: y, timeStamp: time } = event;
+    const twice = detail && time - before.time < 400 && Math.hypot(x - before.x, y - before.y) < 16;
+    if (twice && !before.target.isConnected) {
+      event.preventDefault();
+      event.stopPropagation();
+    } else before = { target, x, y, time };
+  },
+  true,
 );
 
 document.addEventListener("click", (event) => {

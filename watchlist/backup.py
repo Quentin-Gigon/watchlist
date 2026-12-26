@@ -11,7 +11,7 @@ from typing import Any, Dict, List, Optional
 from . import __version__
 from .db import Database, now
 from .library import KINDS, STATUSES, Invalid, describe
-from .text import match_key, parse_date, parse_json, plural
+from .text import FIRST_YEAR, LAST_YEAR, match_key, parse_date, parse_json, plural
 
 FORMAT = "watchlist-backup"
 FORMAT_VERSION = 1
@@ -110,7 +110,7 @@ def _check_title(entry: Any, position: int) -> Dict[str, Any]:
         clean[name] = clean[name] if isinstance(clean[name], str) else ""
     for name, low, high in (
         ("id", 1, 2**53),
-        ("year", 1870, 2200),
+        ("year", FIRST_YEAR, LAST_YEAR),
         ("rating", 1, 10),
         ("runtime", 1, 60000),
         ("ended", 0, 1),
