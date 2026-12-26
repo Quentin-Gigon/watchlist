@@ -72,7 +72,8 @@ class Letterboxd(unittest.TestCase):
 
     def test_stars(self):
         self.assertEqual(
-            [importers._stars(t) for t in ("0.5", "5", "3.5", "", "0", "5.5", "3.3", "x")], [1, 10, 7] + [None] * 5
+            [importers._stars(t) for t in ("0.5", "5", "3.5", "", "0", "5.5", "3.3", "x", "nan", "inf")],
+            [1, 10, 7] + [None] * 7,
         )
 
 
@@ -159,6 +160,17 @@ class BadFiles(unittest.TestCase):
         self.refuse(b"Title,Year\n", "No titles")
         self.refuse(pack(notes_csv="a,b\n1,2\n", more_csv="a,b\n1,2\n"), "not a Letterboxd export")
 
+    def test_a_damaged_zip_is_read_or_refused(self):
+        good = pack(watched_csv=WATCHED)
+        refused = 0
+        for position in range(len(good)):
+            for value in (0, 255, good[position] ^ 1):
+                try:
+                    read("x.zip", good[:position] + bytes([value]) + good[position + 1 :])
+                except ImportProblem:
+                    refused += 1
+        self.assertGreater(refused, 100)
+
     def test_a_zip_bomb(self):
         data = pack(watched_csv=HEAD + "\n" + "x" * (importers.MAX_UNPACKED + 10))
         self.assertLess(len(data), 200_000)
@@ -168,11 +180,12 @@ class BadFiles(unittest.TestCase):
         with mock.patch.object(importers, "MAX_UNPACKED", 1000):
             self.refuse(pack(watched_csv=WATCHED + "x" * 700, ratings_csv=RATINGS + "x" * 700), "unpacks to more")
 
-    def test_too_many_files_and_rows(self):
+    def test_too_many_files_rows_and_columns(self):
         with mock.patch.object(importers, "MAX_FILES", 1):
             self.refuse(pack(watched_csv=WATCHED, ratings_csv=RATINGS), "too many files")
         with mock.patch.object(importers, "MAX_ROWS", 2):
             self.refuse(b"Title\nA\nB\nC\n", "more than 2 titles")
+        self.refuse(("Title," + ",".join(map(str, range(1000))) + "\nA\n").encode(), "columns")
         with mock.patch.object(importers, "MAX_UPLOAD", 10):
             self.refuse(b"Title\nLonger than ten\n", "larger")
 

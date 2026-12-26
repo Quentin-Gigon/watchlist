@@ -72,6 +72,9 @@ def main(arguments: Optional[List[str]] = None) -> int:
     except (config.ConfigError, DatabaseError, Problem) as problem:
         print(problem, file=sys.stderr)
         return 1
+    except EOFError:
+        print("Nobody answered, so nothing was changed.", file=sys.stderr)
+        return 1
     except KeyboardInterrupt:
         return 0
 

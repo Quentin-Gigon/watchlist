@@ -14,6 +14,7 @@ from .app import App, references_of, tonight
 from .db import now
 from .library import Invalid, NotFound
 from .sources import ORIGINS
+from .text import parse_json, whole_number
 
 MAX_JSON = 1024 * 1024
 YEAR = 365 * 24 * 3600
@@ -34,7 +35,7 @@ class Request(NamedTuple):
         if not self.body:
             return {}
         try:
-            data = json.loads(self.body.decode("utf-8"))
+            data = parse_json(self.body.decode("utf-8"))
         except (ValueError, RecursionError):
             raise Invalid("The request is not valid JSON.") from None
         if not isinstance(data, dict):
@@ -233,14 +234,14 @@ def search(request: Request) -> Dict[str, Any]:
 
 def tonight_picks(request: Request) -> Dict[str, Any]:
     query = request.query
-    exclude = [int(part) for part in query.get("exclude", "").split(",") if part.isdigit()][:5000]
+    numbers = [whole_number(part) for part in query.get("exclude", "").split(",")[:5000]]
     result = tonight(
         request.app,
         minutes=_number(query.get("minutes"), "The time"),
         kind=query.get("type") or None,
         genre=query.get("genre") or None,
         documentary=_yes_no(query.get("documentary")),
-        exclude=exclude,
+        exclude=[number for number in numbers if number is not None],
     )
     with request.app.db.read() as con:
         result["picks"] = _shown(con, result["picks"])

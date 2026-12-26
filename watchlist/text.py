@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import json
 import re
 import unicodedata
 from typing import Any, NamedTuple, Optional, Tuple
@@ -122,6 +123,20 @@ def parse_reference(text: Any) -> Optional[ExternalId]:
             if found:
                 return ExternalId(scheme, found.group(1).lower() if scheme != "wikidata" else found.group(1))
     return None
+
+
+def parse_json(text: str) -> Any:
+    """JSON from outside. A text cut in the middle of an emoji ends in half a character. Nobody can store that."""
+    data = json.loads(text)
+    if re.search(r"\\u[dD][89a-fA-F]", text):
+        data = json.loads(json.dumps(data, ensure_ascii=False).encode("utf-8", "replace"))
+    return data
+
+
+def whole_number(text: str) -> Optional[int]:
+    """A number in plain digits, or None. Python also calls ² a digit, but cannot count with it."""
+    text = text.strip()
+    return int(text) if re.fullmatch(r"-?[0-9]{1,15}", text) else None
 
 
 def plural(count: int, one: str, many: Optional[str] = None) -> str:

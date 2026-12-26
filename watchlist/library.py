@@ -20,6 +20,7 @@ from .text import (
     match_key,
     parse_date,
     plural,
+    whole_number,
 )
 
 KINDS = ("film", "series")
@@ -90,9 +91,7 @@ def _whole_number(value: Any) -> Optional[int]:
         return value
     if isinstance(value, float) and value.is_integer():
         return int(value)
-    if isinstance(value, str) and value.strip().lstrip("-").isdigit():
-        return int(value)
-    return None
+    return whole_number(value) if isinstance(value, str) else None
 
 
 def _in_range(value: Any, low: int, high: int, message: str) -> Optional[int]:
@@ -782,13 +781,14 @@ def set_seen(
         "SELECT season, number, aired_on FROM episodes WHERE title_id = ? ORDER BY season, number", (title_id,)
     ).fetchall()
     known = {(row["season"], row["number"]) for row in rows}
-    if season is not None and (_whole_number(season) is None or not 0 <= season <= 200):
+    if season is None:
+        raise Invalid("Say which season.")
+    season = _whole_number(season)
+    if season is None or not 0 <= season <= 200:
         raise Invalid("The season must be a number.")
     numbers = None if episodes is None else [_whole_number(n) for n in episodes]
     if numbers is not None and (not numbers or any(n is None or not 0 <= n <= 5000 for n in numbers)):
         raise Invalid("Episode numbers must be whole numbers.")
-    if season is None:
-        raise Invalid("Say which season.")
 
     today = dt.date.today().isoformat()
     if numbers is None:

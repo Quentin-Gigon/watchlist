@@ -338,6 +338,7 @@ class SmallThings(unittest.TestCase):
 
     def test_intro(self):
         self.assertEqual(tidy_intro("Film ( ; born) is\n\n\nfine."), "Film (born) is\nfine.")
+        self.assertEqual(tidy_intro("Film () ( in-SAY, born) is (fine)."), "Film (in-SAY, born) is (fine).")
         long = "A sentence. " * 200
         self.assertLessEqual(len(tidy_intro(long)), 900)
         self.assertTrue(tidy_intro(long).endswith("."))

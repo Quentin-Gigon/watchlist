@@ -71,6 +71,8 @@ class Commands(CliCase):
         code, out, _ = self.run_cli("restore", str(target), answers=["y"])
         self.assertEqual((code, self.count()), (0, 1))
         self.assertIn("1 title restored", out)
+        code, _, err = self.run_cli("restore", str(target), answers=[EOFError()])
+        self.assertEqual((code, err), (1, "Nobody answered, so nothing was changed.\n"))
         self.assertTrue(any("before-restore" in p.name for p in (self.folder / "data" / "backups").iterdir()))
 
     def test_restore_a_json_backup(self):

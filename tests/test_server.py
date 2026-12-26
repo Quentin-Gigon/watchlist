@@ -251,6 +251,28 @@ class Api(ServerCase):
                 answer = self.ask("POST", "/api/titles", body, headers={"Content-Type": "application/json"})
                 self.assertEqual(answer.status, 400)
 
+    def test_odd_values(self):
+        address = "/api/titles/{}".format(
+            self.good("POST", "/api/titles", {"title": "Station Road", "type": "series"})["title"]["id"]
+        )
+        self.good("POST", address + "/seasons", {"sizes": [3]})
+        # Text that was cut in the middle of an emoji.
+        self.assertEqual(self.good("PATCH", address, {"note": "Good \ud83c"})["note"], "Good ?")
+        self.assertEqual(
+            self.good("POST", address + "/episodes", {"season": "1", "episodes": ["2"]})["progress"]["seen"], 1
+        )
+        for path, body in (
+            ("", {"runtime": "²"}),
+            ("", {"year": "--5"}),
+            ("/episodes", {"season": "²"}),
+            ("/episodes", {"season": 1, "episodes": [None]}),
+            ("/seasons", {"sizes": ["²"]}),
+            ("/identify", {"ids": {"imdb": "\ud800"}}),
+        ):
+            with self.subTest(body):
+                self.assertEqual(self.ask("POST" if path else "PATCH", address + path, body).status, 400)
+        self.good("GET", "/api/tonight?exclude=%C2%B2,x,,7")
+
     def test_numbers_in_addresses(self):
         for path in (
             "/api/titles/0",

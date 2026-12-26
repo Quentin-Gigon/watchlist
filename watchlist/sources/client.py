@@ -10,7 +10,6 @@ from __future__ import annotations
 import datetime as dt
 import email.utils
 import http.client
-import json
 import socket
 import ssl
 import threading
@@ -21,6 +20,7 @@ import zlib
 from typing import Any, Callable, Dict, NamedTuple, Optional, Tuple
 from urllib.parse import urlencode, urlsplit
 
+from ..text import parse_json, whole_number
 from . import SourceBusy, SourceError
 
 MAX_JSON = 48 * 1024 * 1024
@@ -99,7 +99,7 @@ class Client:
 
         def decode(body: bytes) -> Any:
             try:
-                return json.loads(body.decode("utf-8"))
+                return parse_json(body.decode("utf-8"))
             except ValueError:
                 raise _Retry("sent an answer that could not be read") from None
 
@@ -200,8 +200,9 @@ def retry_after(value: Optional[str], now: Optional[dt.datetime] = None) -> Opti
     text = (value or "").strip()
     if not text:
         return None
-    if text.isdigit():
-        return float(min(int(text), 24 * 3600))
+    seconds = whole_number(text)
+    if seconds is not None:
+        return float(min(max(seconds, 0), 24 * 3600))
     try:
         moment = email.utils.parsedate_to_datetime(text)
     except (TypeError, ValueError, IndexError):

@@ -8,10 +8,12 @@ from watchlist.text import (
     match_key,
     number,
     parse_date,
+    parse_json,
     parse_reference,
     parse_year,
     plural,
     split_year,
+    whole_number,
 )
 
 
@@ -97,6 +99,11 @@ class Cleaning(unittest.TestCase):
         self.assertEqual(
             [plural(1, "film"), plural(0, "film"), plural(2, "entry", "entries")], ["1 film", "0 films", "2 entries"]
         )
+        self.assertEqual([whole_number(t) for t in (" 12 ", "-3", "0")], [12, -3, 0])
+        self.assertEqual([whole_number(t) for t in ("", "²", "--5", "1.5", "9" * 5000)], [None] * 5)
+
+    def test_half_a_character(self):
+        self.assertEqual(parse_json('{"a": "x\\ud83d", "b": ["\\ud83c\\udfac"]}'), {"a": "x?", "b": ["🎬"]})
 
 
 class References(unittest.TestCase):

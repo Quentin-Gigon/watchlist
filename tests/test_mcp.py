@@ -167,8 +167,17 @@ class Transport(Client):
             mock.patch("sys.stderr", io.StringIO()) as log,
         ):
             body = self.assertFails(self.legacy("tools/call", {"name": "get_taste"}), 500, -32603)
-        self.assertNotIn("secret", json.dumps(body))
+            batch = [{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "get_taste"}}, {"jsonrpc": "2.0", "id": 2, "method": "ping"}]  # fmt: skip
+            replies = self.post(batch).json()
+        self.assertNotIn("secret", json.dumps(body) + json.dumps(replies))
+        self.assertEqual([("error" in reply, reply["id"]) for reply in replies], [(True, 1), (False, 2)])
         self.assertIn("RuntimeError: secret", log.getvalue())
+
+    def test_half_a_character(self):
+        """Some programs cut a text in the middle of an emoji."""
+        body = self.legacy("tools/call", {"name": "find_titles", "arguments": {"text": "Heat \ud83d"}}).json()
+        self.assertFalse(body["result"]["isError"])
+        self.assertFails(self.legacy("tools/call", {"name": "\ud83d"}), 200, -32602)
 
     def test_a_client_in_a_loop(self):
         limiter = Limiter(burst=3, per_second=0)
@@ -317,6 +326,10 @@ class Tools(ToolCase):
         self.assertIn("rated 7/10", self.good("update_title", id=str(self.number("Twin Peaks")), rating="7"))
         self.assertIn("whole number", self.bad("update_title", id=True, rating=7))
         self.assertIn("whole number", self.bad("suggest_tonight", minutes=90.5))
+        self.assertIn("whole number", self.bad("suggest_tonight", minutes="²"))
+        self.assertIn("from 1 to", self.bad("get_title", id=10**30))
+        self.good("suggest_tonight", exclude=[None, 1])
+        self.assertIn("whole numbers", self.bad("mark_episodes", title="Twin Peaks", season=1, episodes=[None]))
 
     def test_text_stays_on_its_line(self):
         with self.app.db.write() as con:

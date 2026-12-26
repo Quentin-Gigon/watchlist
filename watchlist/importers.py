@@ -11,7 +11,6 @@ import csv
 import io
 import re
 import zipfile
-import zlib
 from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, List, NamedTuple, Optional, Tuple
 
@@ -21,6 +20,7 @@ MAX_UPLOAD = 20 * 1024 * 1024
 MAX_UNPACKED = 60 * 1024 * 1024
 MAX_FILES = 5000
 MAX_ROWS = 20000
+MAX_COLUMNS = 200
 
 LETTERBOXD_FILES = ("watched.csv", "ratings.csv", "diary.csv", "reviews.csv", "watchlist.csv")
 
@@ -85,7 +85,7 @@ def _read_zip(data: bytes) -> Parsed:
     try:
         archive = zipfile.ZipFile(io.BytesIO(data))
         entries = archive.infolist()
-    except (zipfile.BadZipFile, ValueError, EOFError):
+    except Exception:  # Damage makes zipfile raise errors of many kinds, here and in _unpack.
         raise ImportProblem("That ZIP file is damaged. Download it again.") from None
     if len(entries) > MAX_FILES:
         raise ImportProblem("That ZIP holds too many files.")
@@ -94,7 +94,7 @@ def _read_zip(data: bytes) -> Parsed:
     for entry in entries:
         parts = [part for part in entry.filename.replace("\\", "/").split("/") if part]
         # Letterboxd keeps lists, likes and deleted entries in folders of their own.
-        if entry.is_dir() or not parts or "__MACOSX" in parts or parts[-1].startswith("."):
+        if not parts or entry.is_dir() or "__MACOSX" in parts or parts[-1].startswith("."):
             continue
         if any(part.lower() in ("lists", "likes", "deleted", "orphaned") for part in parts[:-1]) or len(parts) > 2:
             continue
@@ -123,7 +123,7 @@ def _unpack(archive: zipfile.ZipFile, entry: zipfile.ZipInfo, limit: int) -> byt
         with archive.open(entry) as file:
             # The size written in the ZIP can lie, so count while reading.
             data = file.read(limit + 1)
-    except (zipfile.BadZipFile, zlib.error, NotImplementedError, EOFError, OSError, RuntimeError):
+    except Exception:
         raise ImportProblem("{} in that ZIP cannot be read.".format(clean_line(entry.filename, 80))) from None
     if len(data) > limit:
         raise ImportProblem("That ZIP unpacks to more than Watchlist accepts.")
@@ -155,6 +155,8 @@ def _table(data: bytes) -> Table:
         header: List[str] = []
         for cells in reader:
             if any(cell.strip() for cell in cells):
+                if len(cells) > MAX_COLUMNS:
+                    raise ImportProblem("That file has more than {} columns.".format(MAX_COLUMNS))
                 header = [re.sub(r"[^a-z0-9]", "", cell.casefold()) for cell in cells]
                 break
         rows = []
@@ -203,8 +205,8 @@ def _stars(text: str) -> Optional[int]:
         value = float(text.replace(",", "."))
     except ValueError:
         return None
-    doubled = value * 2
-    return int(doubled) if doubled == int(doubled) and 1 <= doubled <= 10 else None
+    # Also false for “nan”, which some programs write into empty cells.
+    return int(value * 2) if 0.5 <= value <= 5 and (value * 2).is_integer() else None
 
 
 def _letterboxd(tables: Dict[str, Table]) -> Parsed:

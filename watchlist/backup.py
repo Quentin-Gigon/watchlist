@@ -4,15 +4,14 @@ from __future__ import annotations
 
 import csv
 import io
-import json
 import re
 import sqlite3
 from typing import Any, Dict, List, Optional
 
 from . import __version__
 from .db import Database, now
-from .library import KINDS, STATUSES, Invalid, describe, forget_old_removals
-from .text import match_key, parse_date, plural
+from .library import KINDS, STATUSES, Invalid, describe
+from .text import match_key, parse_date, parse_json, plural
 
 FORMAT = "watchlist-backup"
 FORMAT_VERSION = 1
@@ -82,7 +81,7 @@ def read_backup(data: bytes) -> List[Dict[str, Any]]:
     if len(data) > MAX_BACKUP:
         raise Invalid("That file is larger than Watchlist accepts.")
     try:
-        content = json.loads(data.decode("utf-8-sig"))
+        content = parse_json(data.decode("utf-8-sig"))
     except (ValueError, RecursionError):
         raise Invalid("That is not a Watchlist backup.") from None
     if not isinstance(content, dict) or content.get("format") != FORMAT or not isinstance(content.get("titles"), list):
@@ -185,7 +184,6 @@ def restore(database: Database, data: bytes) -> str:
                     )
         except sqlite3.IntegrityError as error:
             raise Invalid("That backup contradicts itself ({}). Nothing was changed.".format(error)) from None
-        forget_old_removals(con)
     return "{} restored.".format(plural(len(titles), "title"))
 
 

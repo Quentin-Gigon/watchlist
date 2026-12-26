@@ -21,6 +21,7 @@ from typing import Any, Dict, List, Mapping, NamedTuple, Optional, TextIO, Tuple
 from . import __version__
 from .app import App
 from .mcp_tools import INSTRUCTIONS, TOOLS, call_tool
+from .text import parse_json
 
 MODERN = ("2026-07-28",)
 LEGACY = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
@@ -199,7 +200,7 @@ class Server:
         request_id = None
         try:
             try:
-                message = json.loads(body.decode("utf-8"))
+                message = parse_json(body.decode("utf-8"))
             except (ValueError, RecursionError):
                 raise Failure(PARSE_ERROR, "The message is not valid JSON.") from None
             if isinstance(message, list):
@@ -268,6 +269,9 @@ class Server:
             return {"jsonrpc": "2.0", "id": request_id, "result": self.answer(method, params, UNSTATED)}
         except Failure as failure:
             return _error(request_id, failure)
+        except Exception:  # noqa: BLE001 - one bad message must not take the others with it
+            traceback.print_exc(file=sys.stderr)
+            return _error(request_id, Failure(INTERNAL_ERROR, "Something went wrong."))
 
     def _listen(self, request_id: Union[str, int]) -> HttpReply:
         """A subscription. Nothing here ever changes on its own, so it is confirmed and closed at once."""
@@ -321,7 +325,7 @@ class Stdio:
 
     def _receive(self, line: str, pool: ThreadPoolExecutor) -> None:
         try:
-            message = json.loads(line)
+            message = parse_json(line)
         except (ValueError, RecursionError):
             self._send(_error(None, Failure(PARSE_ERROR, "The message is not valid JSON.")))
             return

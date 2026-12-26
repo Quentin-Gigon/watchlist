@@ -283,7 +283,7 @@ def slug(title: str) -> str:
 def tidy_intro(text: str, limit: int = 900) -> str:
     """The first paragraph or two, without the empty brackets that pronunciations leave behind."""
     text = clean_text(text, 20000)
-    text = re.sub(r"\(\s*[;,]\s*", "(", text)
+    text = re.sub(r"\(\s*(?:[;,]\s*)?", "(", text)
     text = re.sub(r"\s*\(\s*\)", "", text)
     text = re.sub(r"[ \t]+", " ", text)
     paragraphs = [p.strip() for p in text.split("\n") if p.strip()]

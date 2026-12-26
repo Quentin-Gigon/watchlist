@@ -154,8 +154,6 @@ def why(entry: Dict[str, Any], taste: Taste, minutes: Optional[int], today: dt.d
         best = max(titles, key=lambda t: (t["rating"], t["year"] or 0))
         if best["rating"] >= 7 and best["rating"] >= taste.mean:
             role = "director" if person in entry["directors"] and person in best["directors"] else "creator"
-            if person not in entry["creators"] and person not in entry["directors"]:
-                continue
             return "You gave {} {}. Same {}.".format(best["title"], best["rating"], role)
     options = []
     for group in ("genre", "country", "decade"):

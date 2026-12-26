@@ -103,7 +103,7 @@ class OpenData(Source):
     def _show_for(self, entity: Entity, patient: bool) -> Optional[Candidate]:
         """The TVmaze entry for a series that Wikidata knows."""
         show = None
-        if "tvmaze" in entity.ids and entity.ids["tvmaze"].isdigit():
+        if "tvmaze" in entity.ids and entity.ids["tvmaze"].isdecimal():
             show = self.shows.by_id(entity.ids["tvmaze"], patient)
         if not show and "imdb" in entity.ids:
             show = self.shows.by_imdb(entity.ids["imdb"], patient)
@@ -157,7 +157,7 @@ class OpenData(Source):
             if not known or known.kind != kind:
                 return None
             ids = known.ids
-        if ids.get("tvmaze", "").isdigit() and kind == "series":
+        if ids.get("tvmaze", "").isdecimal() and kind == "series":
             found = self.shows.details(ids["tvmaze"], patient)
             if found:
                 return found

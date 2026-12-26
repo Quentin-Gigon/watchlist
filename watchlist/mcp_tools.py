@@ -15,7 +15,7 @@ from . import library, taste
 from .app import App, tonight
 from .library import STATUS_NAMES, Ambiguous, Duplicate, Invalid, Problem, name_of
 from .sources import ORIGINS, SourceError
-from .text import clean_line, number, plural
+from .text import clean_line, number, plural, whole_number
 
 INSTRUCTIONS = (
     "Watchlist holds one person's films, series and documentaries: what they want to watch, are watching, "
@@ -33,6 +33,8 @@ INSTRUCTIONS = (
 
 TYPES = list(library.KINDS)
 STATUSES = list(library.STATUSES)
+# For numbers without a limit of their own.
+LARGEST = 10**9
 SORTS = list(library.SORTS)
 _REF = {
     "type": "string",
@@ -131,16 +133,15 @@ def _check_value(name: str, value: Any, schema: Dict[str, Any]) -> Any:
     if value is None:
         return None
     if "integer" in kinds:
-        if isinstance(value, str) and value.strip().lstrip("-").isdigit():
-            value = int(value)
+        if isinstance(value, str):
+            value = whole_number(value)
         if isinstance(value, float) and value.is_integer():
             value = int(value)
         if isinstance(value, bool) or not isinstance(value, int):
             raise Invalid("{} must be a whole number.".format(name))
-        low, high = schema.get("minimum"), schema.get("maximum")
-        if (low is not None and value < low) or (high is not None and value > high):
-            limits = "from {} to {}".format(low, high) if high is not None else "{} or more".format(low)
-            raise Invalid("{} must be {}.".format(name, limits))
+        low, high = schema.get("minimum", 0), schema.get("maximum", LARGEST)
+        if not low <= value <= high:
+            raise Invalid("{} must be from {} to {}.".format(name, low, high))
         return value
     if "boolean" in kinds:
         if value in ("true", "false"):
@@ -151,7 +152,7 @@ def _check_value(name: str, value: Any, schema: Dict[str, Any]) -> Any:
     if "array" in kinds:
         if not isinstance(value, list) or len(value) > schema.get("maxItems", 500):
             raise Invalid("{} must be a list with at most {} entries.".format(name, schema.get("maxItems", 500)))
-        return [_check_value("each entry of " + name, item, schema["items"]) for item in value]
+        return [_check_value("each entry of " + name, item, schema["items"]) for item in value if item is not None]
     if not isinstance(value, str):
         raise Invalid("{} must be text.".format(name))
     if "enum" in schema and value not in schema["enum"]:
