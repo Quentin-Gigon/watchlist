@@ -12,7 +12,7 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple, TypeVar
 from urllib.parse import urlsplit
 
 from .. import matching
-from ..text import ExternalId, match_key
+from ..text import ExternalId, match_key, split_year
 from . import Candidate, Details, Found, Seed, Source, SourceError, Suggestion, Wanted, tvmaze, wikimedia
 from .cache import Cache
 from .client import Client, Service
@@ -205,12 +205,13 @@ class OpenData(Source):
 
 
 def _blend(text: str, lists: Sequence[List[Candidate]]) -> List[Candidate]:
-    """Exact names first, then films and series in turn."""
-    key = match_key(text)
+    """Exact names first, those from the right year before others, then films and series in turn."""
+    name, year = split_year(text)
     turns: List[Tuple[int, int, int, Any]] = []
     for which, candidates in enumerate(lists):
         for place, candidate in enumerate(candidates):
-            names = [candidate.title, candidate.original_title]
-            exact = any(name and match_key(name) == key for name in names)
-            turns.append((0 if exact else 1, place, which, candidate))
+            names = {match_key(n) for n in (candidate.title, candidate.original_title) if n}
+            same = match_key(name) in names
+            exact = match_key(text) in names or (same and candidate.year == year)
+            turns.append((0 if exact else 1 if same else 2, place, which, candidate))
     return [turn[3] for turn in sorted(turns, key=lambda turn: turn[:3])]

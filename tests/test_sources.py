@@ -3,11 +3,11 @@ import threading
 import time
 import unittest
 
-from watchlist.sources import Seed, SourceBusy, SourceError, Wanted
+from watchlist.sources import Candidate, Seed, SourceBusy, SourceError, Wanted
 from watchlist.sources.cache import Cache
 from watchlist.sources.client import Client, Service, retry_after
 from watchlist.sources.genres import tidy
-from watchlist.sources.open_data import OpenData
+from watchlist.sources.open_data import OpenData, _blend
 from watchlist.sources.wikimedia import slug, tidy_intro
 from watchlist.text import ExternalId
 
@@ -39,6 +39,17 @@ class Searching(SourceCase):
         for text in ("station road 2015", "Station Road (2015)", "Station Road (1999)"):
             with self.subTest(text):
                 self.assertEqual([c.title for c in self.source.search(text, "series").candidates], ["Station Road"])
+
+    def test_the_name_and_the_year_decide_the_order(self):
+        def named(title, year, kind):
+            return Candidate(kind=kind, title=title, year=year)
+
+        films = [named("Low Tide", 1966, "film"), named("Low Tide at Noon", 2005, "film")]
+        shows = [named("Low Tide", 2001, "series"), named("Low Tide", 2005, "series")]
+        for text, first in (("low tide 2005", ("series", 2005)), ("Low Tide", ("film", 1966))):
+            found = _blend(text, [films, shows])
+            self.assertEqual((found[0].kind, found[0].year), first)
+            self.assertEqual(found[-1].title, "Low Tide at Noon")
 
     def test_the_second_time_nobody_is_asked(self):
         self.source.search("low tide")
