@@ -108,8 +108,9 @@ ARTICLES = {
     "The Paper Harbour (film)": "The Paper Harbour is a 2004 Swiss drama film ( ) about a ferry pilot.\n\nIt was shot on a lake.",
     "Nine Doors Down": "Nine Doors Down is a 1999 film.",
 }
+HIDDEN = "<span style='display: none;'>Mia Falk</span>"
 PICTURES = {
-    "Paper Harbour poster.jpg": {"LicenseShortName": "CC BY 4.0", "Artist": "<a href='x'>Mia Falk</a>"},
+    "Paper Harbour poster.jpg": {"LicenseShortName": "CC BY 4.0", "Artist": "<a href='x'>Mia Falk</a>" + HIDDEN},
     "Not free.jpg": {"LicenseShortName": "Fair use", "NonFree": "true"},
 }
 

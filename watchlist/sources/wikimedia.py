@@ -297,7 +297,9 @@ def tidy_intro(text: str, limit: int = 900) -> str:
 
 
 def _strip_tags(text: Any) -> str:
-    return clean_line(html.unescape(re.sub(r"<[^>]*>", " ", str(text or ""))), 200)
+    # Commons repeats some names in a part that readers do not see.
+    seen = re.sub(r"<(\w+)[^>]*display:\s*none[^>]*>.*?</\1>", " ", str(text or ""), flags=re.S)
+    return clean_line(html.unescape(re.sub(r"<[^>]*>", " ", seen)), 200)
 
 
 def _chunks(items: Sequence[Any], size: int) -> Iterable[Sequence[Any]]:
@@ -523,7 +525,9 @@ class Wikimedia:
             pool.update(self._by_slug(chunk, patient))
         for chunk in _chunks(open_questions(), 16):
             pool.update(self._by_article(chunk, patient))
-        for want in open_questions():
+        # Without a year, the first film of a name is only one of its namesakes.
+        unsettled = open_questions() + [w for w in wanted if not w.year]
+        for want in list({id(w): w for w in unsettled}.values()):
             pool.update(self._by_text(want, patient))
         return [_closest(want, pool.values()) for want in wanted]
 
@@ -708,7 +712,8 @@ class Wikimedia:
                 if not info.get("url") or not upright or not licence or meta.get("NonFree"):
                     continue
                 author = meta.get("Artist", "")
-                credit = ", ".join(part for part in (author if author.lower() != "unknown" else "", licence) if part)
+                known = author.lower() not in ("unknown", "unknown author", "unknown artist")
+                credit = ", ".join(part for part in (author if known else "", licence) if part)
                 small = info.get("thumburl") if (info.get("width") or 0) > _POSTER_WIDTH else ""
                 address = str(small or info["url"]).split("?")[0]
                 result[name] = Fact(address, "commons", info.get("descriptionurl") or "", credit)

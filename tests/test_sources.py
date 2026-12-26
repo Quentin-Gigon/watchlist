@@ -95,6 +95,10 @@ class Lookup(SourceCase):
         groups = self.source.propose(wanted)
         self.assertEqual([[c.title for c in group] for group in groups], [["The Paper Harbour"], ["Station Road"], []])
 
+    def test_without_a_year_all_namesakes_are_proposed(self):
+        [group] = self.source.propose([Wanted("Low Tide", None, "film")])
+        self.assertEqual(sorted((c.title, c.year) for c in group), [("Low Tide", 1974), ("Low Tide", 2011)])
+
 
 class DetailsOf(SourceCase):
     def test_a_film(self):
