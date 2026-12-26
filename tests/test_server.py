@@ -436,7 +436,9 @@ class Listening(AppCase):
             with self.subTest(host), self.assertRaises(ConfigError) as caught:
                 Config(self.folder, host=host).check()
             self.assertIn("without a password", str(caught.exception))
-        Config(self.folder, host="0.0.0.0", password="x").check()
+        with self.assertRaises(ConfigError):
+            Config(self.folder, host="0.0.0.0", password="short").check()
+        Config(self.folder, host="0.0.0.0", password="long enough").check()
         for host in ("127.0.0.1", "::1", "localhost"):
             Config(self.folder, host=host).check()
 

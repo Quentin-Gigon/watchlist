@@ -11,13 +11,11 @@ import threading
 import time
 from typing import Optional
 
-from .config import Config
+from .config import MAX_PASSWORD, Config
 from .db import Database, now
 
 ITERATIONS = 600_000
 SESSION_DAYS = 90
-MIN_LENGTH = 10
-MAX_LENGTH = 1000
 
 
 def hash_password(password: str) -> str:
@@ -68,7 +66,7 @@ class Doorkeeper:
 
     def check_password(self, password: str) -> bool:
         """Slow on purpose, and slower still after wrong attempts."""
-        if not password or len(password) > MAX_LENGTH:
+        if not password or len(password) > MAX_PASSWORD:
             return False
         scrambled = hmac.new(self._key, password.encode("utf-8"), hashlib.sha256).digest()
         if self._known and hmac.compare_digest(scrambled, self._known):

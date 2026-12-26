@@ -1,5 +1,6 @@
 import contextlib
 import io
+import ipaddress
 import json
 import os
 import shutil
@@ -132,6 +133,9 @@ class Settings(unittest.TestCase):
         ):
             with self.subTest(platform, env=env):
                 self.assertTrue(config.default_data_dir(platform, env).as_posix().endswith(end))
+
+    def test_the_address_for_other_devices(self):
+        ipaddress.ip_address(cli._own_address() or "127.0.0.1")
 
     def test_nothing_personal_goes_out_with_requests(self):
         self.assertEqual(USER_AGENT, "Watchlist/{} ({})".format(__version__, REPOSITORY))

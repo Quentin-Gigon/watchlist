@@ -8,7 +8,7 @@ export default async function settings({ go }) {
   const [state, removed] = await Promise.all([get("state"), get("removed")]);
   const { counts } = state;
   const command =
-    `claude mcp add --transport http watchlist ${location.origin}/mcp` +
+    `claude mcp add --scope user --transport http watchlist ${location.origin}/mcp` +
     (state.password ? ' --header "Authorization: Bearer YOUR-PASSWORD"' : "");
   const parts = [`${counts.status.want_to_watch} to watch`, `${counts.status.watched} watched`];
   if (counts.status.watching) parts.splice(1, 0, `${counts.status.watching} in progress`);

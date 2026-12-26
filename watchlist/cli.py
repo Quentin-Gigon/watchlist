@@ -8,6 +8,7 @@ import io
 import os
 import shutil
 import signal
+import socket
 import sys
 import tempfile
 import threading
@@ -54,6 +55,12 @@ def main(arguments: Optional[List[str]] = None) -> int:
     options = _parser().parse_args(arguments)
     # Files made here are for this account only.
     os.umask(0o077)
+    # Started without a window, as pythonw does on Windows, there is nowhere to print to.
+    sys.stdout = sys.stdout or open(os.devnull, "w", encoding="utf-8")
+    sys.stderr = sys.stderr or open(os.devnull, "w", encoding="utf-8")
+    if isinstance(sys.stdout, io.TextIOWrapper):
+        # A folder name that the system cannot print is no reason to stop.
+        sys.stdout.reconfigure(errors="replace")
     try:
         if options.demo:
             folder = tempfile.mkdtemp(prefix="watchlist-demo-")
@@ -115,8 +122,11 @@ def _serve(settings: config.Config) -> int:
     app.worker.start()
     if hasattr(signal, "SIGTERM"):
         signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
-    name = "[{}]".format(settings.host) if ":" in settings.host else settings.host
+    everywhere = settings.host in ("0.0.0.0", "::")
+    name = "localhost" if everywhere else "[{}]".format(settings.host) if ":" in settings.host else settings.host
     print("Watchlist {} is running at http://{}:{}".format(__version__, name, server.server_port))
+    if everywhere and _own_address():
+        print("On other devices in your network: http://{}:{}".format(_own_address(), server.server_port))
     print("Data: {}".format("example list, thrown away at the end" if settings.demo else settings.data_dir))
     print("Press Ctrl+C to stop.", flush=True)
     try:
@@ -125,6 +135,18 @@ def _serve(settings: config.Config) -> int:
         app.close()
         server.server_close()
     return 0
+
+
+def _own_address() -> str:
+    """The address of this computer in the home network. A container only knows its own, which helps nobody."""
+    if os.path.exists("/.dockerenv"):
+        return ""
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
+        try:
+            probe.connect(("192.0.2.1", 9))  # Sends nothing. It only makes the system choose a network.
+            return str(probe.getsockname()[0])
+        except OSError:
+            return ""
 
 
 def _stdio(settings: config.Config) -> int:
@@ -147,9 +169,8 @@ def _password(settings: config.Config, remove: bool) -> int:
         config.write_config_file(settings.data_dir, {"password_hash": None})
         print("The password is gone. Restart Watchlist if it is running.")
         return 0
-    first = getpass.getpass("New password (at least {} characters): ".format(auth.MIN_LENGTH))
-    if not auth.MIN_LENGTH <= len(first) <= auth.MAX_LENGTH:
-        raise config.ConfigError("Use at least {} characters.".format(auth.MIN_LENGTH))
+    first = getpass.getpass("New password (at least {} characters): ".format(config.MIN_PASSWORD))
+    config.check_password_length(first)
     if getpass.getpass("Again: ") != first:
         raise config.ConfigError("The two were not the same. Nothing was changed.")
     config.write_config_file(settings.data_dir, {"password_hash": auth.hash_password(first)})

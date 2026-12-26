@@ -20,10 +20,17 @@ DEFAULT_HOST = "127.0.0.1"
 DEFAULT_PORT = 8420
 CONFIG_FILE = "config.json"
 LOOPBACK = {"127.0.0.1", "::1", "localhost"}
+MIN_PASSWORD = 10
+MAX_PASSWORD = 1000
 
 
 class ConfigError(Exception):
     """A setting is wrong. The message is shown to the person as it is."""
+
+
+def check_password_length(password: str) -> None:
+    if not MIN_PASSWORD <= len(password) <= MAX_PASSWORD:
+        raise ConfigError("The password needs {} to {} characters.".format(MIN_PASSWORD, MAX_PASSWORD))
 
 
 def default_data_dir(platform: str = sys.platform, env: Optional[Dict[str, str]] = None) -> Path:
@@ -92,6 +99,8 @@ class Config:
     def check(self) -> None:
         if not 0 <= self.port <= 65535:
             raise ConfigError("The port must be a number from 1 to 65535.")
+        if self.password:
+            check_password_length(self.password)
         if not self.is_local and not self.has_password:
             raise ConfigError(
                 "Refusing to listen on {} without a password.\n"
