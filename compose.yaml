@@ -12,6 +12,7 @@ services:
     environment:
       WATCHLIST_PASSWORD: ${WATCHLIST_PASSWORD:?Write WATCHLIST_PASSWORD=... in a file named .env}
       WATCHLIST_ALLOWED_HOSTS: ${WATCHLIST_ALLOWED_HOSTS:-}
+      WATCHLIST_TMDB_TOKEN: ${WATCHLIST_TMDB_TOKEN:-}
       TZ: ${TZ:-UTC}
     volumes:
       - data:/data

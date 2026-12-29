@@ -17,6 +17,7 @@ from .config import make_private_dir, make_private_file
 from .sources import Source, SourceError
 
 RETRY_AFTER = 30 * 60
+TMDB_IMAGE_KEEP = 150 * 24 * 60 * 60
 
 
 class Picture(NamedTuple):
@@ -63,6 +64,12 @@ class Posters:
         with self._lock:
             busy = self._busy.setdefault(path.name, threading.Lock())
         with busy:
+            if parts.netloc.lower() == "image.tmdb.org":
+                try:
+                    if time.time() - path.stat().st_mtime > TMDB_IMAGE_KEEP:
+                        path.unlink()
+                except FileNotFoundError:
+                    pass
             try:
                 data = path.read_bytes()
             except OSError:

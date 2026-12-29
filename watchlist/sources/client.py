@@ -92,7 +92,13 @@ class Client:
         host = parts.netloc.lower()
         return host in self.services and (parts.scheme == "https" or host in self.insecure_hosts)
 
-    def get_json(self, url: str, params: Optional[Dict[str, Any]] = None, patient: bool = False) -> Any:
+    def get_json(
+        self,
+        url: str,
+        params: Optional[Dict[str, Any]] = None,
+        patient: bool = False,
+        headers: Optional[Dict[str, str]] = None,
+    ) -> Any:
         """Fetch and decode JSON. None means the service has nothing at that address."""
         if params:
             url += ("&" if "?" in url else "?") + urlencode(params, doseq=True)
@@ -103,12 +109,20 @@ class Client:
             except ValueError:
                 raise _Retry("sent an answer that could not be read") from None
 
-        return self._get(url, MAX_JSON, LONG_WAIT if patient else SHORT_WAIT, decode, "application/json")
+        return self._get(url, MAX_JSON, LONG_WAIT if patient else SHORT_WAIT, decode, "application/json", headers)
 
     def get_bytes(self, url: str, limit: int) -> Optional[bytes]:
         return self._get(url, limit, IMAGE_WAIT, lambda body: body, "image/*")
 
-    def _get(self, url: str, limit: int, patience: float, decode: Callable[[bytes], Any], accept: str) -> Any:
+    def _get(
+        self,
+        url: str,
+        limit: int,
+        patience: float,
+        decode: Callable[[bytes], Any],
+        accept: str,
+        headers: Optional[Dict[str, str]] = None,
+    ) -> Any:
         if not self._is_allowed(url):
             raise SourceError("That address is not one Watchlist is allowed to open.")
         service = self.services[urlsplit(url).netloc.lower()]
@@ -125,7 +139,7 @@ class Client:
                     attempt += 1
                     lane.next_at = self.clock() + service.pause
                     try:
-                        body = self._fetch(url, limit, accept, service.label)
+                        body = self._fetch(url, limit, accept, service.label, headers)
                         return None if body is None else decode(body)
                     except _Retry as problem:
                         if problem.limited:
@@ -147,10 +161,15 @@ class Client:
         if self.stop.is_set():
             raise SourceError("Watchlist is closing.")
 
-    def _fetch(self, url: str, limit: int, accept: str, label: str) -> Optional[bytes]:
+    def _fetch(
+        self, url: str, limit: int, accept: str, label: str, headers: Optional[Dict[str, str]] = None
+    ) -> Optional[bytes]:
+        request_headers = {"User-Agent": self.user_agent, "Accept": accept, "Accept-Encoding": "gzip"}
+        if headers:
+            request_headers.update(headers)
         request = urllib.request.Request(
             url,
-            headers={"User-Agent": self.user_agent, "Accept": accept, "Accept-Encoding": "gzip"},
+            headers=request_headers,
         )
         try:
             with self._opener.open(request, timeout=TIMEOUT) as answer:

@@ -64,6 +64,13 @@ class Loading(ServerCase):
         fetched = {a.rsplit("/", 1)[1] for a in self.links.addresses if a.endswith(".js")}
         self.assertEqual(fetched, {script.name for script in SCRIPTS})
 
+    def test_tmdb_logo_uses_the_versioned_static_path(self):
+        settings = next(a for a in self.links.addresses if a.endswith("/js/settings.js"))
+        logo = settings.removesuffix("/js/settings.js") + "/tmdb-logo.svg"
+        answer = self.ask("GET", logo)
+        self.assertEqual(answer.status, 200)
+        self.assertEqual(answer.headers["Content-Type"], "image/svg+xml")
+
     def test_browsers_keep_files_until_they_change(self):
         address = next(a for a in self.links.addresses if a.endswith("style.css"))
         self.assertIn("immutable", self.ask("GET", address).headers["Cache-Control"])

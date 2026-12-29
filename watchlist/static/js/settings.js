@@ -116,6 +116,21 @@ export default async function settings({ go }) {
         ),
       ),
       h(
+        "section",
+        { class: "tmdb-attribution" },
+        h("h2", {}, "TMDB attribution"),
+        h(
+          "a",
+          { href: "https://www.themoviedb.org/", target: "_blank", rel: "noopener noreferrer" },
+          h("img", {
+            class: "tmdb-logo",
+            src: new URL("../tmdb-logo.svg", import.meta.url).href,
+            alt: "TMDB",
+          }),
+        ),
+        h("p", {}, "This product uses the TMDB API but is not endorsed or certified by TMDB."),
+      ),
+      h(
         "p",
         { class: "soft" },
         outside(state.repository, "Watchlist"),

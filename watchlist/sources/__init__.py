@@ -186,6 +186,7 @@ ORIGINS: Dict[str, Origin] = {
     "tvmaze": Origin(
         "TVmaze", "https://www.tvmaze.com/", "CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0/"
     ),
+    "tmdb": Origin("TMDB", "https://www.themoviedb.org/", "TMDB API terms", "https://www.themoviedb.org/api-terms-of-use"),
 }
 
 

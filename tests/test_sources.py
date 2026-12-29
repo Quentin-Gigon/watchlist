@@ -3,7 +3,7 @@ import threading
 import time
 import unittest
 
-from watchlist.sources import Candidate, Seed, SourceBusy, SourceError, Wanted
+from watchlist.sources import Candidate, Details, Fact, Seed, SourceBusy, SourceError, Wanted
 from watchlist.sources.cache import Cache
 from watchlist.sources.client import Client, Service, retry_after
 from watchlist.sources.genres import tidy
@@ -115,6 +115,25 @@ class Lookup(SourceCase):
 
 
 class DetailsOf(SourceCase):
+    def test_tmdb_fills_holes_and_keeps_existing_sources(self):
+        class Extra:
+            def details(self, kind, ids, patient=False):
+                return Details(
+                    kind,
+                    dict(ids),
+                    {
+                        "overview": Fact("TMDB description", "tmdb", credit="TMDB"),
+                        "poster": Fact("https://image.tmdb.org/t/p/original/cover.jpg", "tmdb", credit="TMDB"),
+                        "runtime": Fact(99, "tmdb"),
+                    },
+                )
+
+        self.source.tmdb = Extra()
+        details = self.source.details("film", {"wikidata": "Q101", "imdb": "tt9000101"})
+        self.assertEqual(details.facts["overview"].source, "wikipedia")
+        self.assertEqual(details.facts["poster"].source, "commons")
+        self.assertEqual(details.facts["runtime"].value, 112)
+
     def test_a_film(self):
         details = self.source.details("film", {"wikidata": "Q101"})
         facts = details.facts

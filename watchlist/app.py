@@ -362,7 +362,13 @@ class Worker(threading.Thread):
                 "AND EXISTS (SELECT 1 FROM external_ids e WHERE e.title_id = t.id) AND ("
                 "refreshed_at < ? OR (refreshed_at < ? AND (runtime IS NULL OR year IS NULL OR year >= ?)) "
                 "OR (refreshed_at < ? AND kind = 'series' AND ended IS NOT 1)) ORDER BY refreshed_at LIMIT ?",
-                (before(180), before(30), today.year, before(7), DETAILS_BATCH),
+                (
+                    before(150 if self.app.config.tmdb_read_access_token else 180),
+                    before(30),
+                    today.year,
+                    before(7),
+                    DETAILS_BATCH,
+                ),
             ).fetchall()
         if not rows or done >= REFRESH_PER_DAY:
             return False
@@ -396,6 +402,8 @@ def references_of(entry: Dict[str, Any]) -> List[Dict[str, str]]:
     ids = entry["ids"]
     addresses = (
         ("IMDb", "imdb", "https://www.imdb.com/title/{}/"),
+        ("TMDB", "tmdb_film", "https://www.themoviedb.org/movie/{}"),
+        ("TMDB", "tmdb_series", "https://www.themoviedb.org/tv/{}"),
         ("Letterboxd", "letterboxd", "https://letterboxd.com/film/{}/"),
         ("TVmaze", "tvmaze", "https://www.tvmaze.com/shows/{}"),
         ("Wikidata", "wikidata", "https://www.wikidata.org/wiki/{}"),

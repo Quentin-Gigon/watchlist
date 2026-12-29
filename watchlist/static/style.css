@@ -1240,3 +1240,9 @@ dialog::backdrop {
     transition: none !important;
   }
 }
+.tmdb-logo {
+  display: block;
+  width: 54px;
+  height: auto;
+  margin-block: 0.5rem;
+}

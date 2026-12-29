@@ -72,6 +72,7 @@ class Config:
     password: Optional[str] = None
     password_hash: Optional[str] = None
     user_agent: str = USER_AGENT
+    tmdb_read_access_token: Optional[str] = None
     demo: bool = False
     verbose: bool = False
 
@@ -187,6 +188,10 @@ def load(
         password=password,
         password_hash=None if password else stored.get("password_hash"),
         user_agent=str(env.get("WATCHLIST_USER_AGENT") or stored.get("user_agent") or USER_AGENT).strip(),
+        tmdb_read_access_token=(
+            env.get("WATCHLIST_TMDB_TOKEN") or stored.get("tmdb_read_access_token") or ""
+        ).strip()
+        or None,
         demo=demo,
         verbose=verbose,
     )

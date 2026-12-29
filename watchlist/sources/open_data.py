@@ -1,7 +1,4 @@
-"""The source Watchlist uses: Wikidata, Wikipedia and Commons for films, TVmaze for series.
-
-None of them needs a key or an account.
-"""
+"""Wikidata, Wikipedia, Commons and TVmaze, with optional TMDB details by exact ID."""
 
 from __future__ import annotations
 
@@ -16,6 +13,7 @@ from ..text import ExternalId, match_key, split_year
 from . import Candidate, Details, Found, Seed, Source, SourceError, Suggestion, Wanted, tvmaze, wikimedia
 from .cache import Cache
 from .client import Client, Service
+from .tmdb import IMAGES as TMDB_IMAGES, TMDB
 from .wikimedia import Entity
 
 T = TypeVar("T")
@@ -32,11 +30,14 @@ class OpenData(Source):
         cache_dir: Optional[Path] = None,
         stop: Optional[threading.Event] = None,
         pretend_server: str = "",
+        tmdb_token: Optional[str] = None,
     ):
         """`pretend_server` points every request at a test server on this computer."""
         self.cache = Cache(cache_dir / "answers.db" if cache_dir else ":memory:")
         services: Dict[str, Service] = dict(wikimedia.SERVICES)
         services.update(tvmaze.SERVICES)
+        if tmdb_token and not pretend_server:
+            services.update({"api.themoviedb.org": Service("TMDB", 0.25), TMDB_IMAGES: Service("TMDB images", 0.1)})
         insecure: Tuple[str, ...] = ()
         if pretend_server:
             host = urlsplit(pretend_server).netloc
@@ -48,6 +49,9 @@ class OpenData(Source):
         self.shows = tvmaze.TVmaze(
             self.client, self.cache, pretend_server + "/tvmaze" if pretend_server else tvmaze.API
         )
+        self.tmdb = TMDB(self.client, self.cache, tmdb_token) if tmdb_token and not pretend_server else None
+        if self.tmdb:
+            self.image_hosts += (TMDB_IMAGES,)
 
     # Searching
 
@@ -98,6 +102,37 @@ class OpenData(Source):
                 result[reference] = show
             elif entity:
                 result[reference] = self.films.candidates([entity], patient)[0]
+        if self.tmdb:
+            for reference in rest:
+                if reference in result:
+                    continue
+                kinds = (
+                    ["film"]
+                    if reference.scheme == "tmdb_film"
+                    else ["series"]
+                    if reference.scheme == "tmdb_series"
+                    else ["film", "series"]
+                    if reference.scheme == "imdb"
+                    else []
+                )
+                for kind in kinds:
+                    try:
+                        details = self.tmdb.details(kind, {reference.scheme: reference.value}, patient)
+                    except SourceError:
+                        break
+                    title = details.facts.get("title") if details else None
+                    if title:
+                        year = details.facts.get("year")
+                        original = details.facts.get("original_title")
+                        result[reference] = Candidate(
+                            kind=kind,
+                            title=str(title.value),
+                            year=year.value if year else None,
+                            original_title=str(original.value) if original else "",
+                            ids=details.ids,
+                            source="tmdb",
+                        )
+                        break
         return result
 
     def _show_for(self, entity: Entity, patient: bool) -> Optional[Candidate]:
@@ -150,22 +185,21 @@ class OpenData(Source):
     # Details
 
     def details(self, kind: str, ids: Dict[str, str], patient: bool = False) -> Optional[Details]:
-        if ids and "tvmaze" not in ids and "wikidata" not in ids:
+        if ids and not ({"tvmaze", "wikidata", "tmdb_film", "tmdb_series"} & set(ids)):
             # Known by a number from elsewhere only. Someone may have added it to Wikidata since.
             reference = ExternalId(*next(iter(ids.items())))
             known = self.lookup([reference], patient).get(reference)
             if not known or known.kind != kind:
                 return None
             ids = known.ids
+        found = None
         if ids.get("tvmaze", "").isdecimal() and kind == "series":
             found = self.shows.details(ids["tvmaze"], patient)
-            if found:
-                return found
-        if "wikidata" in ids:
+        if not found and "wikidata" in ids:
             entity = self.films.entities([ids["wikidata"]], patient).get(ids["wikidata"])
             if entity:
-                return self.films.details([entity], patient)[0]
-        return None
+                found = self.films.details([entity], patient)[0]
+        return self._with_tmdb(found, kind, ids, patient)
 
     def details_many(self, items: Sequence[Tuple[str, Dict[str, str]]]) -> List[Optional[Details]]:
         result: List[Optional[Details]] = [None] * len(items)
@@ -180,7 +214,27 @@ class OpenData(Source):
         described = dict(zip(known, self.films.details([entities[q] for q in known], patient=True)))
         for i, q in films.items():
             result[i] = described.get(q)
-        return result
+        return [self._with_tmdb(details, kind, ids, patient=True) for (kind, ids), details in zip(items, result)]
+
+    def _with_tmdb(
+        self, details: Optional[Details], kind: str, ids: Dict[str, str], patient: bool
+    ) -> Optional[Details]:
+        if not self.tmdb:
+            return details
+        try:
+            extra = self.tmdb.details(kind, details.ids if details else ids, patient)
+        except SourceError:
+            if details:
+                details.complete = False
+            return details
+        if not extra:
+            return details
+        if not details:
+            return extra
+        # Keep the existing open source data when it is present; TMDB fills holes such as posters.
+        facts = dict(extra.facts)
+        facts.update(details.facts)
+        return Details(details.kind, dict(extra.ids, **details.ids), facts, details.complete and extra.complete)
 
     def by_directors(self, seeds: Sequence[Seed], limit: int = 12) -> List[Suggestion]:
         """Each director in turn, so one very productive name does not fill the list."""
@@ -202,6 +256,9 @@ class OpenData(Source):
     def image(self, url: str, small: bool = False) -> Optional[bytes]:
         if small:
             url = url.replace("/original_untouched/", "/medium_portrait/")
+            url = url.replace("/t/p/original/", "/t/p/w342/")
+        else:
+            url = url.replace("/t/p/original/", "/t/p/w780/")
         return self.client.get_bytes(url, MAX_IMAGE)
 
     def tidy(self) -> None:

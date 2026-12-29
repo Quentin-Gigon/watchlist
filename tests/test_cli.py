@@ -124,6 +124,20 @@ class Settings(unittest.TestCase):
             with self.assertRaises(config.ConfigError):
                 config.load(name, env={"WATCHLIST_PASSWORD_FILE": str(file) + "x"})
 
+    def test_tmdb_token_can_come_from_environment_or_private_config(self):
+        with tempfile.TemporaryDirectory() as name:
+            self.assertIsNone(config.load(name, env={}).tmdb_read_access_token)
+            self.assertEqual(
+                config.load(name, env={"WATCHLIST_TMDB_TOKEN": " env-token "}).tmdb_read_access_token,
+                "env-token",
+            )
+            config.write_config_file(Path(name), {"tmdb_read_access_token": "file-token"})
+            self.assertEqual(config.load(name, env={}).tmdb_read_access_token, "file-token")
+            self.assertEqual(
+                config.load(name, env={"WATCHLIST_TMDB_TOKEN": "env-token"}).tmdb_read_access_token,
+                "env-token",
+            )
+
     def test_the_usual_places(self):
         home = {"HOME": "/home/a", "USERPROFILE": "/home/a"}
         for platform, env, end in (

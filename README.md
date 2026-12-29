@@ -101,6 +101,7 @@ On the phone, choose Share, then Add to Home Screen. Watchlist then opens like a
 
 ```sh
 echo "WATCHLIST_PASSWORD=at-least-10-characters" > .env
+# Optional: WATCHLIST_TMDB_TOKEN=your-TMDB-Read-Access-Token
 docker compose up -d
 ```
 
@@ -128,12 +129,18 @@ Everything is in one folder outside the code. `--data` or `WATCHLIST_DATA` moves
 | `--host`       | `WATCHLIST_HOST`                                  | `host`           | `127.0.0.1` |
 | `--allow-host` | `WATCHLIST_ALLOWED_HOSTS`, separated by commas    | `allowed_hosts`  | none        |
 | `password`     | `WATCHLIST_PASSWORD` or `WATCHLIST_PASSWORD_FILE` | `password_hash`  | none        |
+| TMDB access | `WATCHLIST_TMDB_TOKEN` | `tmdb_read_access_token` | off |
+
+The TMDB Read Access Token is optional. Set `WATCHLIST_TMDB_TOKEN` in the environment, or put
+`tmdb_read_access_token` in the private `config.json` in the data folder. The token is never needed
+for the rest of Watchlist. With TMDB enabled, exact TMDB IDs already stored for a title are used;
+otherwise its IMDb ID is resolved through TMDB. Watchlist does not guess TMDB matches from names.
 
 ## Privacy
 
 Your list stays on your computer. Nobody counts visits or collects anything.
 
-To find titles and their details, Watchlist asks Wikidata, Wikipedia, Wikimedia Commons and TVmaze. They see your internet address, what you look up, and the name, version and GitHub address of this program. Something new looks up the directors you rate highly. Your ratings, dates and notes themselves are never sent.
+To find titles and their details, Watchlist asks Wikidata, Wikipedia, Wikimedia Commons and TVmaze. If you configure TMDB, it also asks TMDB for details using the title's saved TMDB ID or IMDb ID. Those services see your internet address, the identifiers or titles you look up, and the name, version and GitHub address of this program. Something new looks up the directors you rate highly. Your ratings, dates and notes themselves are never sent.
 
 If you connect Claude, whatever Claude reads from your list becomes part of your conversation with it.
 
@@ -143,10 +150,11 @@ If you connect Claude, whatever Claude reads from your list becomes part of your
 - **Their descriptions:** [Wikipedia](https://en.wikipedia.org/), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 - **Series, with their episodes and posters:** [TVmaze](https://www.tvmaze.com/), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 - **Film posters:** [Wikimedia Commons](https://commons.wikimedia.org/), only where one is free to use. Its author and licence are on the page of the title. All other films get a card with their title on it.
+- **Optional details and posters:** [TMDB](https://www.themoviedb.org/), when a private Read Access Token is configured. API responses are cached locally for at most 60 days and title details refresh on Watchlist's existing schedule. TMDB only fills fields its existing sources did not provide.
 
 Every title links to its own sources. If something is wrong there, you can correct it for everyone.
 
-Why not TMDB? Its [terms](https://www.themoviedb.org/api-terms-of-use) (section 1.C) do not allow use in connection with AI applications, and this app is made to be used with one.
+In Settings, Watchlist shows the required TMDB logo and attribution notice when this integration is available. The bundled logo is the official TMDB logo from [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Tmdb.new.logo.svg), licensed [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 
 ## Licence
 

@@ -104,7 +104,11 @@ def build(settings: config.Config) -> App:
         return app
     from .sources.open_data import OpenData
 
-    app = App(settings, OpenData(settings.user_agent, settings.cache, stop), stop)
+    app = App(
+        settings,
+        OpenData(settings.user_agent, settings.cache, stop, tmdb_token=settings.tmdb_read_access_token),
+        stop,
+    )
     app.open()
     return app
 
